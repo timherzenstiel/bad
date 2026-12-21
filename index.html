@@ -84,7 +84,7 @@
       <div class="min-w-0">
         <h1 class="text-sm font-semibold leading-tight truncate">3D Bad-Planer</h1>
         <p class="text-xs text-[var(--muted-foreground)] leading-tight truncate">
-          <span id="header-area">13,0 m²</span> · Dachschräge rechts · <span id="header-preset-name">Modern Spa</span>
+          <span id="header-area">11,8 m²</span> · Dachschräge rechts · <span id="header-preset-name">Modern Spa</span>
         </p>
       </div>
     </div>
@@ -320,7 +320,7 @@
             <label class="block space-y-1">
               <div class="flex justify-between text-xs">
                 <span>Breite (Waschtisch → Kniestock)</span>
-                <span id="lbl-dim-w" class="font-mono tabular-nums">3,55 m</span>
+                <span id="lbl-dim-w" class="font-mono tabular-nums">3,52 m</span>
               </div>
               <input id="rng-w" type="range" min="2.5" max="4.5" step="0.05" class="w-full accent-[var(--primary)]" />
             </label>
@@ -328,7 +328,7 @@
             <label class="block space-y-1">
               <div class="flex justify-between text-xs">
                 <span>Länge (Fenster → Türwand)</span>
-                <span id="lbl-dim-l" class="font-mono tabular-nums">3,65 m</span>
+                <span id="lbl-dim-l" class="font-mono tabular-nums">3,34 m</span>
               </div>
               <input id="rng-l" type="range" min="2.5" max="4.8" step="0.05" class="w-full accent-[var(--primary)]" />
             </label>
@@ -336,7 +336,7 @@
             <label class="block space-y-1">
               <div class="flex justify-between text-xs">
                 <span>Kniestockhöhe (rechts)</span>
-                <span id="lbl-dim-k" class="font-mono tabular-nums">1,15 m</span>
+                <span id="lbl-dim-k" class="font-mono tabular-nums">1,18 m</span>
               </div>
               <input id="rng-k" type="range" min="0.8" max="1.5" step="0.05" class="w-full accent-[var(--primary)]" />
             </label>
@@ -344,7 +344,7 @@
             <label class="block space-y-1">
               <div class="flex justify-between text-xs">
                 <span>Deckenhöhe</span>
-                <span id="lbl-dim-h" class="font-mono tabular-nums">2,45 m</span>
+                <span id="lbl-dim-h" class="font-mono tabular-nums">2,50 m</span>
               </div>
               <input id="rng-h" type="range" min="2.2" max="2.8" step="0.05" class="w-full accent-[var(--primary)]" />
             </label>
@@ -554,7 +554,7 @@
     }
   };
 
-  const DEFAULT_DIMS = { W: 3.55, L: 3.65, H: 2.45, kneeH: 1.15 };
+  const DEFAULT_DIMS = { W: 3.52, L: 3.34, H: 2.50, kneeH: 1.18 };
 
   let activePreset = 'elements_plan';
   let viewMode = 'after'; // 'before' | 'after'
@@ -571,7 +571,7 @@
   }
 
   function slopeStartX(d = dims) {
-    return Math.max(d.W * 0.50, d.W - (d.H - d.kneeH) * 1.05);
+    return Math.max(d.W * 0.48, d.W - (d.H - d.kneeH) * 1.22);
   }
 
   function roofYAt(x, d = dims) {
@@ -1460,15 +1460,15 @@
     rightWall.build();
 
     // Back wall (z = 0) with window recess hole
-    const winX0 = 0.56, winX1 = Math.min(1.42, sx - 0.30);
-    const winY0 = 0.86, winY1 = Math.min(2.02, H - 0.25);
+    const winX0 = 0.46, winX1 = Math.min(1.36, sx - 0.28);
+    const winY0 = 0.86, winY1 = Math.min(2.10, H - 0.25);
     const backWall = new MeshBuilder({ tex: cfg.wall, rough: cfg.wall === 'sage_plaster' ? 0.72 : 0.38, wallTag: 'back', pickId: 'walls' });
     buildGableWall(backWall, 0, W, H, kneeH, sx, 1, [winX0, winY0, winX1, winY1]);
     backWall.build();
 
     // Front wall (z = L) with door cutout
-    const doorX0 = 0.50, doorX1 = Math.min(1.36, W - 1.65);
-    const doorH = Math.min(2.02, H - 0.22);
+    const doorX0 = Math.min(0.96, W - 1.85), doorX1 = Math.min(doorX0 + 0.965, W - 0.85);
+    const doorH = Math.min(2.045, H - 0.22);
     const frontWall = new MeshBuilder({ tex: cfg.wall, rough: cfg.wall === 'sage_plaster' ? 0.72 : 0.38, wallTag: 'front', pickId: 'walls' });
     buildGableWall(frontWall, L, W, H, kneeH, sx, -1, [doorX0, 0, doorX1, doorH]);
     frontWall.build();
@@ -1533,7 +1533,7 @@
 
     // Radiator under window or on left wall (Elements style)
     if (cfg.radiator === 'towel_left_wall') {
-      const rz0 = 0.14, rz1 = 0.64, ry0 = 0.34, ry1 = Math.min(1.88, H - 0.30);
+      const rz0 = 0.16, rz1 = 0.72, ry0 = 0.34, ry1 = Math.min(1.88, H - 0.30);
       const radMB = new MeshBuilder({ color: [0.96, 0.96, 0.94], rough: 0.30, metal: 0.08, wallTag: 'left', pickId: 'radiator' });
       radMB.box(0.055, ry0, rz0, 0.095, ry1, rz0 + 0.032);
       radMB.box(0.055, ry0, rz1 - 0.032, 0.095, ry1, rz1);
@@ -1547,7 +1547,7 @@
       valMB.cylAxis([0, ry0 + 0.02, rz0 + 0.08], [0.075, ry0 + 0.02, rz0 + 0.08], 0.013, 8);
       valMB.cylAxis([0, ry0 + 0.02, rz1 - 0.08], [0.075, ry0 + 0.02, rz1 - 0.08], 0.013, 8);
       valMB.build();
-      addPickBox('radiator', 'Handtuchheizkörper', 'fixtures', 'sec-radiator', [0, 0.30, 0.12], [0.14, 1.92, 0.66]);
+      addPickBox('radiator', 'Handtuchheizkörper', 'fixtures', 'sec-radiator', [0, 0.30, 0.14], [0.14, 1.92, 0.74]);
     } else if (cfg.radiator !== 'none') {
       const rx0 = winX0 + 0.04, rx1 = winX1 - 0.04;
       const radCol = cfg.radiator === 'towel_ladder' ? hw.color : [0.95, 0.95, 0.92];
@@ -1579,8 +1579,8 @@
     // -----------------------------------------------------------------------
     // C. LEFT WALL VORWAND, WASHBASIN & MIRROR
     // -----------------------------------------------------------------------
-    const vwDepth = 0.16, vwH = isTwoTone ? 1.18 : 1.15;
-    const vwZ0 = (isTwoTone || cfg.radiator === 'towel_left_wall') ? 0.72 : 0.0;
+    const vwDepth = 0.20, vwH = isTwoTone ? 1.18 : 1.15;
+    const vwZ0 = (isTwoTone || cfg.radiator === 'towel_left_wall') ? 0.84 : 0.0;
     const vwMB = new MeshBuilder({ tex: isTwoTone ? 'taupe_stone' : cfg.wall, rough: isTwoTone ? 0.52 : 0.38, wallTag: 'left', pickId: 'walls' });
     vwMB.box(0, 0, vwZ0, vwDepth, vwH, L, isTwoTone ? 0.72 : wallTileScale, 0.72, 0.96);
     vwMB.build();
@@ -1603,8 +1603,8 @@
     const vanTex = cfg.vanityFinish;
     const vanMB = new MeshBuilder({ tex: vanTex, rough: vanTex === 'white_matte' ? 0.32 : 0.48, pickId: 'vanity' });
 
-    const zMid = Math.min(L * 0.44, 1.62);
-    const zB1 = zMid - 0.46, zB2 = zMid + 0.46;
+    const zMid = Math.min(L * 0.50, 1.72);
+    const zB1 = zMid - 0.43, zB2 = zMid + 0.43;
 
     if (cfg.vanity === 'classic_double') {
       // Two wall-hung rounded ceramic basins with half-pedestals
@@ -1760,9 +1760,9 @@
     // -----------------------------------------------------------------------
     // D. SHOWER (Back-Right Area next to Window)
     // -----------------------------------------------------------------------
-    const shX0 = isElementsBath ? Math.max(winX1 + 0.34, W - 1.75) : Math.max(winX1 + 0.28, 1.70);
-    const shX1 = isElementsBath ? W : Math.min(W - 0.80, shX0 + 0.96);
-    const shZ1 = isElementsBath ? 1.05 : 0.96;
+    const shX0 = isElementsBath ? Math.max(winX1 + 0.36, W - 1.75) : Math.max(winX1 + 0.30, 1.66);
+    const shX1 = isElementsBath ? W : Math.min(W - 0.80, shX0 + 0.94);
+    const shZ1 = isElementsBath ? 1.00 : 0.94;
     const partX = shX1;
 
     if (isTwoTone) {
@@ -1900,17 +1900,17 @@
     // -----------------------------------------------------------------------
     // E. BATHTUB / SPA BENCH UNDER RIGHT SLOPED ROOF (x = W)
     // -----------------------------------------------------------------------
-    const tbX0 = W - 0.80, tbZ0 = 0.62, tbZ1 = Math.min(2.38, L - 1.05);
+    const tbX0 = W - 0.80, tbZ0 = 0.60, tbZ1 = Math.min(2.28, L - 0.98);
 
     if (isElementsBath) {
       // Taupe-Greige tiled half-height partition wall separating shower & perpendicular tub
       const partWallMB = new MeshBuilder({ tex: isTwoTone ? 'taupe_stone' : cfg.wall, rough: 0.50, pickId: 'bathtub' });
-      const pwX0 = W - 1.72, pwZ0 = 1.05, pwZ1 = 1.24, pwH = Math.min(1.15, kneeH);
+      const pwX0 = W - 1.72, pwZ0 = 1.00, pwZ1 = 1.18, pwH = Math.min(1.15, kneeH);
       partWallMB.box(pwX0, 0, pwZ0, W, pwH, pwZ1, 0.72, 0.72, 0.96);
       partWallMB.build();
 
       // Sculptural white back-to-wall rounded bathtub perpendicular to knee wall
-      const etX0 = W - 1.65, etZ0 = 1.24, etZ1 = 2.04, etH = 0.58;
+      const etX0 = W - 1.65, etZ0 = 1.18, etZ1 = 1.98, etH = 0.58;
       const etR = (etZ1 - etZ0) * 0.5; // 0.40 m radius rounded left outer end
       const etCx = etX0 + etR, etCz = (etZ0 + etZ1) * 0.5;
       // Straight right body from x = etCx..W
@@ -1951,13 +1951,13 @@
 
       // Recessed rectangular wall niche on right knee wall (z = 2.08..2.62, y = 0.66..0.94)
       const nMB = new MeshBuilder({ tex: 'taupe_stone', rough: 0.55, wallTag: 'right', pickId: 'walls' });
-      nMB.box(W - 0.06, 0.66, 2.08, W - 0.004, 0.94, 2.62, 0.8, 0.72, 0.92);
+      nMB.box(W - 0.06, 0.66, 2.04, W - 0.004, 0.94, 2.52, 0.8, 0.72, 0.92);
       nMB.build();
       const nFrame = new MeshBuilder({ color: [0.35, 0.33, 0.31], rough: 0.5, wallTag: 'right' });
-      nFrame.quad([W - 0.062, 0.68, 2.10], [W - 0.062, 0.68, 2.60], [W - 0.062, 0.92, 2.60], [W - 0.062, 0.92, 2.10], 0, 0, 1, 1, [-1, 0, 0], [0.55, 0.55, 0.72, 0.72]);
+      nFrame.quad([W - 0.062, 0.68, 2.06], [W - 0.062, 0.68, 2.50], [W - 0.062, 0.92, 2.50], [W - 0.062, 0.92, 2.06], 0, 0, 1, 1, [-1, 0, 0], [0.55, 0.55, 0.72, 0.72]);
       nFrame.build();
 
-      addPickBox('bathtub', 'Halbfreistehende Wanne', 'fixtures', 'sec-bathtub', [W - 1.70, 0, 1.20], [W, 0.85, 2.08]);
+      addPickBox('bathtub', 'Halbfreistehende Wanne', 'fixtures', 'sec-bathtub', [W - 1.70, 0, 1.16], [W, 0.85, 2.02]);
     } else {
       // Corner tiled bulkhead behind head of tub (matches photo 185217 / 185239)
       const blkMB = new MeshBuilder({ tex: isTwoTone ? 'taupe_stone' : cfg.wall, rough: 0.38, wallTag: 'back' });
@@ -2017,7 +2017,7 @@
     // F. WC (Right knee wall for Elements, Door wall z = L for Ist-Zustand)
     // -----------------------------------------------------------------------
     if (cfg.wc === 'elements_knee_wc') {
-      const wcCenterZ = L - 0.58;
+      const wcCenterZ = L - 0.56;
       // Smooth flush plate directly on right knee wall
       const flushMB = new MeshBuilder({ color: hw.color, metal: hw.metal, rough: hw.rough, wallTag: 'right', pickId: 'wc' });
       flushMB.box(W - 0.02, 0.82, wcCenterZ - 0.11, W, 0.96, wcCenterZ + 0.11);
@@ -2031,9 +2031,9 @@
       addPickBox('wc', 'WC (Kniestock)', 'fixtures', 'sec-wc', [W - 0.58, 0.12, wcCenterZ - 0.22], [W, 1.0, wcCenterZ + 0.22]);
     } else {
       // Tiled WC Vorwand on front/door wall (z = L - 0.22..L), WC facing -Z toward window/tub
-      const wcVwX0 = W - 1.18, wcVwZ0 = L - 0.22;
+      const wcVwX0 = W - 1.12, wcVwZ0 = L - 0.22;
       const wcVwH = Math.min(1.06, kneeH - 0.06);
-      const wcCenterX = W - 0.58;
+      const wcCenterX = W - 0.56;
 
       const wcVw = new MeshBuilder({ tex: isTwoTone ? 'taupe_stone' : cfg.wall, rough: 0.38, wallTag: 'front', pickId: 'wc' });
       wcVw.box(wcVwX0, 0, wcVwZ0, W, wcVwH, L, wallTileScale, 0.72, 0.96);
@@ -2130,20 +2130,21 @@
     if (isClassic) {
       // Small white freestanding cabinet by door wall (photo 185214)
       const scMB = new MeshBuilder({ color: [0.92, 0.91, 0.89], rough: 0.42 });
-      scMB.box(1.90, 0.02, L - 0.38, 2.30, 0.80, L - 0.04);
+      const scX0 = Math.min(doorX1 + 0.06, W - 1.52), scX1 = Math.min(doorX1 + 0.42, W - 1.16);
+      scMB.box(scX0, 0.02, L - 0.36, scX1, 0.80, L - 0.04);
       scMB.build();
-      metalMB.box(1.96, 0.72, L - 0.40, 2.24, 0.735, L - 0.38);
+      metalMB.box(scX0 + 0.05, 0.72, L - 0.38, scX1 - 0.05, 0.735, L - 0.36);
       // Perforated silver laundry basket near window-left corner
       const lBasket = new MeshBuilder({ tex: 'metal_perf', metal: 0.72, rough: 0.38 });
-      lBasket.cylinder(0.42, 0, 0.38, 0.18, 0.17, 0.56, 20);
+      lBasket.cylinder(0.44, 0, 0.42, 0.18, 0.17, 0.56, 20);
       lBasket.build();
       // Rolling metal towel cart near washbasin-door corner
       const cartMB = new MeshBuilder({ color: [0.72, 0.74, 0.77], metal: 0.75, rough: 0.32 });
-      cartMB.box(0.20, 0.06, L - 0.56, 0.56, 0.08, L - 0.22);
-      cartMB.box(0.20, 0.30, L - 0.56, 0.56, 0.32, L - 0.22);
-      cartMB.box(0.20, 0.54, L - 0.56, 0.56, 0.56, L - 0.22);
-      cartMB.box(0.20, 0.76, L - 0.56, 0.56, 0.78, L - 0.22);
-      for (const [cx, cz] of [[0.21, L-0.55],[0.55,L-0.55],[0.21,L-0.23],[0.55,L-0.23]]) {
+      cartMB.box(0.24, 0.06, L - 0.54, 0.60, 0.08, L - 0.20);
+      cartMB.box(0.24, 0.30, L - 0.54, 0.60, 0.32, L - 0.20);
+      cartMB.box(0.24, 0.54, L - 0.54, 0.60, 0.56, L - 0.20);
+      cartMB.box(0.24, 0.76, L - 0.54, 0.60, 0.78, L - 0.20);
+      for (const [cx, cz] of [[0.25, L-0.53],[0.59,L-0.53],[0.25,L-0.21],[0.59,L-0.21]]) {
         cartMB.cylinder(cx, 0, cz, 0.012, 0.012, 0.82, 8);
       }
       cartMB.build();
@@ -2160,7 +2161,7 @@
       matMB.box(0.70, 0.002, zMid - 0.76, 1.32, 0.022, zMid + 0.76, 1.5, 0.8, 1);
       matMB.box(shX0 + 0.05, 0.002, shZ1 + 0.14, shX1 - 0.10, 0.020, shZ1 + 0.60, 1.5, 0.8, 1);
       if (isClassic && cfg.wc !== 'elements_knee_wc') {
-        matMB.box(W - 0.84, 0.002, L - 0.96, W - 0.32, 0.020, L - 0.50, 1.5, 0.8, 1);
+        matMB.box(W - 0.82, 0.002, L - 0.92, W - 0.30, 0.020, L - 0.48, 1.5, 0.8, 1);
       }
       matMB.build();
 
@@ -2232,7 +2233,7 @@
   function getCamPresets() {
     const { W, L, H } = dims;
     return {
-      entrance:  { pos: [1.02, 1.48, L - 0.30], target: [1.92, 1.02, 0.75] },
+      entrance:  { pos: [1.38, 1.48, L - 0.28], target: [1.95, 1.02, 0.75] },
       vanity:    { pos: [2.45, 1.42, 1.75],     target: [0.22, 1.18, 1.56] },
       shower:    { pos: [0.75, 1.42, 2.38],     target: [2.45, 1.05, 0.65] },
       wc:        { pos: [1.15, 1.40, 2.25],     target: [W - 0.28, 0.65, L - 0.48] },
