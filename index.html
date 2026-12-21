@@ -1,0 +1,2965 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D Bad-Planer – Badmodernisierung</title>
+  <link rel="icon" href="data:," />
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    :root {
+      --background: #f5f4f1;
+      --card: #ffffff;
+      --border: #e2e0da;
+      --foreground: #17181a;
+      --muted-foreground: #62666e;
+      --primary: #1f5f5b;
+      --primary-foreground: #ffffff;
+      --secondary: #eceae4;
+      --secondary-foreground: #17181a;
+    }
+    html.dark {
+      --background: #121417;
+      --card: #1a1d22;
+      --border: #2c313a;
+      --foreground: #f2f3f5;
+      --muted-foreground: #9ca3af;
+      --primary: #2d8a84;
+      --primary-foreground: #ffffff;
+      --secondary: #252932;
+      --secondary-foreground: #f2f3f5;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      overflow: hidden;
+    }
+    canvas#gl-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: grab;
+    }
+    canvas#gl-canvas:active {
+      cursor: grabbing;
+    }
+    .swatch-btn {
+      transition: transform 0.12s ease, box-shadow 0.12s ease, border-color 0.12s ease;
+    }
+    .swatch-btn:hover {
+      transform: translateY(-1px);
+    }
+    .swatch-active {
+      border-color: var(--primary) !important;
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 35%, transparent);
+    }
+    .tab-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .tab-scroll::-webkit-scrollbar-thumb {
+      background: color-mix(in srgb, var(--muted-foreground) 35%, transparent);
+      border-radius: 999px;
+    }
+    .overlay-chip {
+      background: color-mix(in srgb, var(--card) 86%, transparent);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased h-screen flex flex-col overflow-hidden">
+
+  <!-- Top Header -->
+  <header class="shrink-0 flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 py-2 border-b border-[var(--border)] bg-[var(--card)] z-20">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <div class="w-8 h-8 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center shrink-0">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z" />
+          <path d="M12 12l8-4.5M12 12v9M12 12L4 7.5" />
+        </svg>
+      </div>
+      <div class="min-w-0">
+        <h1 class="text-sm font-semibold leading-tight truncate">3D Bad-Planer</h1>
+        <p class="text-xs text-[var(--muted-foreground)] leading-tight truncate">
+          <span id="header-area">13,0 m²</span> · Dachschräge rechts · <span id="header-preset-name">Modern Spa</span>
+        </p>
+      </div>
+    </div>
+
+    <!-- Vorher / Nachher Toggle -->
+    <div class="flex items-center gap-1 p-0.5 rounded-lg border border-[var(--border)] bg-[var(--secondary)]">
+      <button id="btn-mode-before" type="button" class="px-2.5 py-1 rounded-md text-xs font-medium transition-colors whitespace-nowrap">
+        Vorher (Ist)
+      </button>
+      <button id="btn-mode-after" type="button" class="px-2.5 py-1 rounded-md text-xs font-medium transition-colors whitespace-nowrap">
+        Nachher (Neu)
+      </button>
+    </div>
+
+    <div class="flex items-center gap-1.5">
+      <button id="btn-theme" type="button" title="Hell / Dunkel wechseln"
+        class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-xs font-medium flex items-center gap-1 transition-colors">
+        <span id="lbl-theme">Dunkel</span>
+      </button>
+      <button id="btn-snapshot" type="button" title="Aktuelle 3D-Ansicht als PNG speichern"
+        class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-xs font-medium flex items-center gap-1.5 transition-colors">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+          <circle cx="12" cy="13" r="4" />
+        </svg>
+        <span class="hidden sm:inline">Foto</span>
+      </button>
+      <button id="btn-reset" type="button" title="Kamera & Entwurf zurücksetzen"
+        class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-xs font-medium transition-colors">
+        Reset
+      </button>
+      <button id="btn-toggle-sidebar" type="button"
+        class="lg:hidden px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-medium">
+        Optionen
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <div class="flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden">
+
+    <!-- 3D Viewport -->
+    <main class="relative flex-1 min-h-[42vh] lg:min-h-0 overflow-hidden bg-[var(--background)]">
+      <canvas id="gl-canvas"></canvas>
+
+      <!-- WebGL fallback -->
+      <div id="webgl-error" class="hidden absolute inset-0 flex items-center justify-center p-6 text-center bg-[var(--background)]">
+        <div class="max-w-sm space-y-2 border border-[var(--border)] bg-[var(--card)] p-5 rounded-xl">
+          <p class="text-sm font-semibold">WebGL nicht verfügbar</p>
+          <p class="text-xs text-[var(--muted-foreground)]">Bitte öffnen Sie diese Datei in einem modernen Browser mit aktivierter Hardwarebeschleunigung.</p>
+        </div>
+      </div>
+
+      <!-- Top-Left Camera Preset Bar -->
+      <div class="absolute top-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+        <div class="pointer-events-auto flex items-center gap-1 p-1 rounded-xl border border-[var(--border)] overlay-chip overflow-x-auto max-w-full">
+          <button data-cam="entrance" class="cam-btn px-2.5 py-1 rounded-lg text-xs font-medium whitespace-nowrap transition-colors">Eingang</button>
+          <button data-cam="vanity" class="cam-btn px-2.5 py-1 rounded-lg text-xs font-medium whitespace-nowrap transition-colors">Waschtisch</button>
+          <button data-cam="shower" class="cam-btn px-2.5 py-1 rounded-lg text-xs font-medium whitespace-nowrap transition-colors">Dusche &amp; Wanne</button>
+          <button data-cam="wc" class="cam-btn px-2.5 py-1 rounded-lg text-xs font-medium whitespace-nowrap transition-colors">WC-Ecke</button>
+          <button data-cam="dollhouse" class="cam-btn px-2.5 py-1 rounded-lg text-xs font-medium whitespace-nowrap transition-colors">Puppenhaus</button>
+        </div>
+
+        <div class="pointer-events-auto flex items-center gap-1.5">
+          <!-- Mode switch -->
+          <div class="flex items-center gap-0.5 p-1 rounded-xl border border-[var(--border)] overlay-chip">
+            <button id="btn-nav-orbit" type="button" class="px-2 py-1 rounded-lg text-xs font-medium transition-colors">Orbit</button>
+            <button id="btn-nav-walk" type="button" class="px-2 py-1 rounded-lg text-xs font-medium transition-colors">Rundgang</button>
+          </div>
+          <!-- Quick Light Moods -->
+          <div class="hidden sm:flex items-center gap-0.5 p-1 rounded-xl border border-[var(--border)] overlay-chip">
+            <button data-mood="day" class="quick-mood-btn px-2 py-1 rounded-lg text-xs font-medium transition-colors">Tag</button>
+            <button data-mood="evening" class="quick-mood-btn px-2 py-1 rounded-lg text-xs font-medium transition-colors">Abend</button>
+            <button data-mood="spa" class="quick-mood-btn px-2 py-1 rounded-lg text-xs font-medium transition-colors">Spa</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom-Left Selection Badge & Hint -->
+      <div class="absolute bottom-3 left-3 right-3 flex flex-wrap items-end justify-between gap-2 pointer-events-none">
+        <div class="pointer-events-auto flex flex-col gap-1.5 items-start">
+          <div id="selection-badge" class="hidden flex items-center gap-2 px-3 py-1.5 rounded-xl border border-[var(--border)] overlay-chip text-xs">
+            <span class="w-2 h-2 rounded-full bg-[var(--primary)]"></span>
+            <span id="selection-label" class="font-medium"></span>
+            <button id="btn-clear-sel" type="button" class="text-[var(--muted-foreground)] hover:text-[var(--foreground)] ml-1">×</button>
+          </div>
+          <div id="nav-hint" class="px-2.5 py-1 rounded-lg border border-[var(--border)] overlay-chip text-xs text-[var(--muted-foreground)]">
+            Ziehen: Drehen · Mausrad: Zoom · Rechtsklick: Verschieben · Klick auf Objekt: Bearbeiten
+          </div>
+        </div>
+
+        <div id="toast" class="hidden px-3 py-1.5 rounded-xl border border-[var(--border)] bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-medium"></div>
+      </div>
+    </main>
+
+    <!-- Right Studio Sidebar -->
+    <aside id="sidebar" class="w-full lg:w-[390px] max-h-[46vh] lg:max-h-none shrink-0 border-t lg:border-t-0 lg:border-l border-[var(--border)] bg-[var(--card)] flex flex-col min-h-0">
+      <!-- Tabs -->
+      <nav class="shrink-0 grid grid-cols-4 border-b border-[var(--border)] px-2 pt-2 gap-1">
+        <button data-tab="styles" class="tab-btn pb-2 text-xs font-medium border-b-2 transition-colors">Stile</button>
+        <button data-tab="surfaces" class="tab-btn pb-2 text-xs font-medium border-b-2 transition-colors">Oberflächen</button>
+        <button data-tab="fixtures" class="tab-btn pb-2 text-xs font-medium border-b-2 transition-colors">Sanitär</button>
+        <button data-tab="room" class="tab-btn pb-2 text-xs font-medium border-b-2 transition-colors">Licht &amp; Maße</button>
+      </nav>
+
+      <!-- Tab Body -->
+      <div id="sidebar-content" class="flex-1 overflow-y-auto tab-scroll p-3.5 space-y-4">
+
+        <!-- TAB: STILE -->
+        <section data-panel="styles" class="space-y-3">
+          <div class="p-3 rounded-xl border border-[var(--border)] bg-[var(--background)] text-xs text-[var(--muted-foreground)] leading-relaxed">
+            Ihr Dachgeschoss-Bad wurde anhand der Fotos nachgebaut (Doppelwaschtisch links, Fenster &amp; Viertelkreisdusche hinten, Wanne &amp; WC unter der Dachschräge rechts, Tür vorn). Schalten Sie oben jederzeit zwischen <strong class="text-[var(--foreground)]">Vorher</strong> und <strong class="text-[var(--foreground)]">Nachher</strong> um.
+          </div>
+
+          <div id="preset-list" class="space-y-2"></div>
+        </section>
+
+        <!-- TAB: OBERFLÄCHEN -->
+        <section data-panel="surfaces" class="hidden space-y-5">
+          <div id="sec-floor" class="space-y-2">
+            <div class="flex items-center justify-between">
+              <h2 class="text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">Bodenfliesen</h2>
+              <span id="lbl-floor" class="text-xs text-[var(--foreground)] font-medium"></span>
+            </div>
+            <div id="swatches-floor" class="grid grid-cols-2 gap-1.5"></div>
+          </div>
+
+          <div id="sec-wall" class="space-y-2">
+            <div class="flex items-center justify-between">
+              <h2 class="text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">Wandfliesen &amp; Putz</h2>
+              <span id="lbl-wall" class="text-xs text-[var(--foreground)] font-medium"></span>
+            </div>
+            <div id="swatches-wall" class="grid grid-cols-2 gap-1.5"></div>
+          </div>
+
+          <div id="sec-ceiling" class="space-y-2">
+            <div class="flex items-center justify-between">
+              <h2 class="text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">Dachschräge &amp; Decke</h2>
+              <span id="lbl-ceiling" class="text-xs text-[var(--foreground)] font-medium"></span>
+            </div>
+            <div id="swatches-ceiling" class="grid grid-cols-2 gap-1.5"></div>
+          </div>
+
+          <div id="sec-hardware" class="space-y-2">
+            <div class="flex items-center justify-between">
+              <h2 class="text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">Armaturen &amp; Profile</h2>
+              <span id="lbl-hardware" class="text-xs text-[var(--foreground)] font-medium"></span>
+            </div>
+            <div id="swatches-hardware" class="grid grid-cols-2 gap-1.5"></div>
+          </div>
+        </section>
+
+        <!-- TAB: SANITÄR -->
+        <section data-panel="fixtures" class="hidden space-y-5">
+          <div id="sec-shower" class="space-y-2">
+            <h2 class="text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">Dusche</h2>
+            <div id="opts-shower" class="grid grid-cols-2 gap-1.5"></div>
+            <label class="flex items-center justify-between pt-1 text-xs cursor-pointer">
+              <span>LED-Duschnische einbauen</span>
+              <input id="chk-niche" type="checkbox" class="accent-[var(--primary)] w-4 h-4" />
+            </label>
+          </div>
+
+          <div id="sec-bathtub" class="space-y-2">
+            <h2 class="text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">Badewanne (Dachschräge)</h2>
+            <div id="opts-bathtub" class="grid grid-cols-2 gap-1.5"></div>
+          </div>
+
+          <div id="sec-vanity" class="space-y-2">
+            <h2 class="text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">Waschtisch</h2>
+            <div id="opts-vanity" class="grid grid-cols-2 gap-1.5"></div>
+            <div class="pt-1 space-y-1.5">
+              <span class="text-xs text-[var(--muted-foreground)]">Frontfarbe Unterschrank</span>
+              <div id="swatches-vanity" class="grid grid-cols-5 gap-1.5"></div>
+            </div>
+          </div>
+
+          <div id="sec-mirror" class="space-y-2">
+            <h2 class="text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">Spiegel</h2>
+            <div id="opts-mirror" class="grid grid-cols-2 gap-1.5"></div>
+          </div>
+
+          <div id="sec-wc" class="space-y-2">
+            <h2 class="text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">WC</h2>
+            <div id="opts-wc" class="grid grid-cols-2 gap-1.5"></div>
+          </div>
+
+          <div id="sec-radiator" class="space-y-2">
+            <h2 class="text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">Heizung</h2>
+            <div id="opts-radiator" class="grid grid-cols-2 gap-1.5"></div>
+          </div>
+
+          <div id="sec-door" class="space-y-2">
+            <h2 class="text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">Tür &amp; Ausstattung</h2>
+            <div id="opts-door" class="grid grid-cols-3 gap-1.5"></div>
+            <div class="pt-1 space-y-2">
+              <label class="flex items-center justify-between text-xs cursor-pointer">
+                <span>Tür öffnen</span>
+                <input id="chk-door-open" type="checkbox" class="accent-[var(--primary)] w-4 h-4" />
+              </label>
+              <label class="flex items-center justify-between text-xs cursor-pointer">
+                <span>Pflanzen &amp; Deko anzeigen</span>
+                <input id="chk-decor" type="checkbox" class="accent-[var(--primary)] w-4 h-4" />
+              </label>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB: LICHT & MAßE -->
+        <section data-panel="room" class="hidden space-y-5">
+          <div class="space-y-2.5">
+            <h2 class="text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">Lichtstimmung</h2>
+            <div id="opts-mood" class="grid grid-cols-3 gap-1.5"></div>
+            <label class="block space-y-1 pt-1">
+              <div class="flex justify-between text-xs">
+                <span class="text-[var(--muted-foreground)]">Helligkeit</span>
+                <span id="lbl-brightness" class="font-mono tabular-nums">100 %</span>
+              </div>
+              <input id="rng-brightness" type="range" min="0.55" max="1.45" step="0.05" value="1" class="w-full accent-[var(--primary)]" />
+            </label>
+            <label class="flex items-center justify-between text-xs cursor-pointer">
+              <span>Indirekte LED-Akzente (Sockel/Vorwand)</span>
+              <input id="chk-led" type="checkbox" class="accent-[var(--primary)] w-4 h-4" />
+            </label>
+          </div>
+
+          <div class="space-y-3 border-t border-[var(--border)] pt-4">
+            <div class="flex items-center justify-between">
+              <h2 class="text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">Raummaße anpassen</h2>
+              <button id="btn-reset-dims" type="button" class="text-xs text-[var(--primary)] hover:underline">Standard</button>
+            </div>
+
+            <label class="block space-y-1">
+              <div class="flex justify-between text-xs">
+                <span>Breite (Waschtisch → Kniestock)</span>
+                <span id="lbl-dim-w" class="font-mono tabular-nums">3,55 m</span>
+              </div>
+              <input id="rng-w" type="range" min="2.5" max="4.5" step="0.05" class="w-full accent-[var(--primary)]" />
+            </label>
+
+            <label class="block space-y-1">
+              <div class="flex justify-between text-xs">
+                <span>Länge (Fenster → Türwand)</span>
+                <span id="lbl-dim-l" class="font-mono tabular-nums">3,65 m</span>
+              </div>
+              <input id="rng-l" type="range" min="2.5" max="4.8" step="0.05" class="w-full accent-[var(--primary)]" />
+            </label>
+
+            <label class="block space-y-1">
+              <div class="flex justify-between text-xs">
+                <span>Kniestockhöhe (rechts)</span>
+                <span id="lbl-dim-k" class="font-mono tabular-nums">1,15 m</span>
+              </div>
+              <input id="rng-k" type="range" min="0.8" max="1.5" step="0.05" class="w-full accent-[var(--primary)]" />
+            </label>
+
+            <label class="block space-y-1">
+              <div class="flex justify-between text-xs">
+                <span>Deckenhöhe</span>
+                <span id="lbl-dim-h" class="font-mono tabular-nums">2,45 m</span>
+              </div>
+              <input id="rng-h" type="range" min="2.2" max="2.8" step="0.05" class="w-full accent-[var(--primary)]" />
+            </label>
+          </div>
+
+          <div class="space-y-2.5 border-t border-[var(--border)] pt-4">
+            <h2 class="text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">Flächen &amp; Richtwert (DE)</h2>
+            <div class="rounded-xl border border-[var(--border)] bg-[var(--background)] p-3 space-y-1.5 text-xs">
+              <div class="flex justify-between"><span class="text-[var(--muted-foreground)]">Grundfläche</span><span id="calc-floor" class="font-mono tabular-nums font-medium"></span></div>
+              <div class="flex justify-between"><span class="text-[var(--muted-foreground)]">Wandfläche (netto ca.)</span><span id="calc-wall" class="font-mono tabular-nums font-medium"></span></div>
+              <div class="flex justify-between"><span class="text-[var(--muted-foreground)]">Decke &amp; Dachschräge</span><span id="calc-ceil" class="font-mono tabular-nums font-medium"></span></div>
+              <div class="flex justify-between border-t border-[var(--border)] pt-1.5 mt-1.5">
+                <span class="font-medium">Grobe Kostenspanne*</span>
+                <span id="calc-cost" class="font-mono tabular-nums font-semibold text-[var(--primary)]"></span>
+              </div>
+            </div>
+            <p class="text-xs text-[var(--muted-foreground)] leading-snug">
+              *Unverbindliche Orientierung inkl. Material &amp; Handwerk bei Modernisierung vom Ist-Zustand (ohne Leitungs-Kernsanierung).
+            </p>
+            <button id="btn-copy-json" type="button" class="w-full py-2 rounded-lg border border-[var(--border)] bg-[var(--secondary)] hover:opacity-90 text-xs font-medium transition-opacity">
+              Konfiguration als JSON kopieren
+            </button>
+          </div>
+        </section>
+
+      </div>
+    </aside>
+  </div>
+
+<script>
+(() => {
+  'use strict';
+
+  // =========================================================================
+  // 1. CATALOGS, PRESETS & APPLICATION STATE
+  // =========================================================================
+  const FLOOR_OPTIONS = [
+    { id: 'classic_grey',   name: '90er Grau-Marmor',   sub: '33×33 cm (Ist)',    swatch: 'linear-gradient(135deg,#c9cbc9,#adb0ae)' },
+    { id: 'taupe_stone',    name: 'Taupe-Greige',       sub: 'Großformat matt (Elements)', swatch: 'linear-gradient(135deg,#a9a19a,#8f867f)' },
+    { id: 'concrete_light', name: 'Beton Hell',         sub: '60×60 cm matt',     swatch: 'linear-gradient(135deg,#d1cfc9,#b9b5ad)' },
+    { id: 'concrete_dark',  name: 'Beton Anthrazit',    sub: '60×60 cm matt',     swatch: 'linear-gradient(135deg,#5b5e62,#3f4246)' },
+    { id: 'travertine',     name: 'Travertin Sand',     sub: 'Naturstein 60×60',  swatch: 'linear-gradient(135deg,#d8ccb9,#c1b299)' },
+    { id: 'oak_plank',      name: 'Holzoptik Eiche',    sub: 'Dielen warm',       swatch: 'linear-gradient(135deg,#c6a27b,#a78158)' },
+    { id: 'terrazzo',       name: 'Terrazzo Hell',      sub: 'Feinkörnig',        swatch: 'linear-gradient(135deg,#eae6df,#d3cec4)' },
+    { id: 'slate_dark',     name: 'Schiefer Dunkel',    sub: 'Strukturiert',      swatch: 'linear-gradient(135deg,#43484e,#2d3136)' }
+  ];
+
+  const WALL_OPTIONS = [
+    { id: 'classic_tile',      name: '90er Weiß-Grau',    sub: '25×33 cm (Ist)',     swatch: 'linear-gradient(135deg,#e2e3e1,#cccecb)' },
+    { id: 'elements_two_tone', name: 'Weißputz & Taupe',  sub: 'Teilgefliest (Elements)', swatch: 'linear-gradient(135deg,#f2f1ee 50%,#9b938c 50%)' },
+    { id: 'large_white',       name: 'Großformat Weiß',   sub: '60×120 cm matt',     swatch: 'linear-gradient(135deg,#f1f0ec,#e2e0da)' },
+    { id: 'greige_stone',      name: 'Greige / Sand',     sub: '60×120 cm Stein',    swatch: 'linear-gradient(135deg,#d5cdc1,#bfb5a6)' },
+    { id: 'concrete_wall',     name: 'Betonoptik Hell',   sub: '60×120 cm modern',   swatch: 'linear-gradient(135deg,#cfcec9,#b9b7b1)' },
+    { id: 'carrara',           name: 'Marmor Carrara',    sub: 'Feine Aderung',      swatch: 'linear-gradient(135deg,#f4f4f2,#dcdedf)' },
+    { id: 'sage_plaster',      name: 'Salbei & Weiß',     sub: 'Skandi Putz',        swatch: 'linear-gradient(135deg,#c7d2c6,#a9baa8)' },
+    { id: 'anthracite_wall',   name: 'Anthrazit Groß',    sub: 'Hotel-Look matt',    swatch: 'linear-gradient(135deg,#52565c,#3a3d42)' }
+  ];
+
+  const CEILING_OPTIONS = [
+    { id: 'wood_panels', name: 'Holzpaneele (Ist)', sub: 'Graubeige genutet',  swatch: 'linear-gradient(135deg,#bfb9ae,#a7a196)' },
+    { id: 'plaster_white', name: 'Glattputz Weiß',  sub: 'Q4 gespachtelt',     swatch: 'linear-gradient(135deg,#f7f6f2,#eae7e0)' },
+    { id: 'oak_slats',   name: 'Eiche Akustik',     sub: 'Lamellen dunkel',    swatch: 'repeating-linear-gradient(90deg,#be966a 0 6px,#2a2623 6px 8px)' },
+    { id: 'white_wood',  name: 'Weiß lasiert',      sub: 'Paneele aufgehellt', swatch: 'linear-gradient(135deg,#eeece6,#dedbd3)' }
+  ];
+
+  const HARDWARE_OPTIONS = [
+    { id: 'chrome', name: 'Chrom',             sub: 'Glänzend (Ist)', swatch: 'linear-gradient(135deg,#eef2f6,#98a2ac)', color: [0.85, 0.87, 0.90], metal: 0.92, rough: 0.14 },
+    { id: 'black',  name: 'Schwarz Matt',      sub: 'Pulverbesch.',   swatch: 'linear-gradient(135deg,#2e3034,#16171a)', color: [0.14, 0.14, 0.15], metal: 0.45, rough: 0.48 },
+    { id: 'brass',  name: 'Messing gebürstet', sub: 'Warmes Gold',    swatch: 'linear-gradient(135deg,#d8b673,#a48240)', color: [0.82, 0.67, 0.37], metal: 0.88, rough: 0.28 },
+    { id: 'steel',  name: 'Edelstahl geb.',    sub: 'Seidenmatt',     swatch: 'linear-gradient(135deg,#cfd3d6,#9ca2a8)', color: [0.74, 0.76, 0.78], metal: 0.85, rough: 0.30 }
+  ];
+
+  const VANITY_FINISHES = [
+    { id: 'oak_nat',          name: 'Eiche Natur', swatch: '#b98f61' },
+    { id: 'walnut',           name: 'Nussbaum',    swatch: '#6b4d37' },
+    { id: 'white_matte',      name: 'Weiß Matt',   swatch: '#eceae4' },
+    { id: 'anthracite_matte', name: 'Anthrazit',   swatch: '#3a3e44' },
+    { id: 'sage_matte',       name: 'Salbei',      swatch: '#8fa38e' }
+  ];
+
+  const SHOWER_OPTIONS = [
+    { id: 'quarter',       name: 'Viertelkreis (Ist)' },
+    { id: 'walkin_clear',  name: 'Walk-In Klarglas' },
+    { id: 'walkin_loft',   name: 'Walk-In Loft' },
+    { id: 'walkin_smoked', name: 'Walk-In Rauchglas' }
+  ];
+
+  const BATHTUB_OPTIONS = [
+    { id: 'classic_dark',       name: 'Dunkel-Wanne (Ist)' },
+    { id: 'elements_peninsula', name: 'Halbfreistehend (Elements)' },
+    { id: 'modern_led',         name: 'Einbauwanne + LED' },
+    { id: 'freestanding',       name: 'Freistehend Oval' },
+    { id: 'bench',              name: 'Spa-Sitzbank' }
+  ];
+
+  const VANITY_OPTIONS = [
+    { id: 'classic_double', name: 'Doppelbecken (Ist)' },
+    { id: 'double_bowl',    name: 'Schrank + Aufsatz' },
+    { id: 'double_int',     name: 'Integriert Doppel' },
+    { id: 'single_tall',    name: 'Single XL + Schrank' }
+  ];
+
+  const MIRROR_OPTIONS = [
+    { id: 'classic_cab', name: 'Lamellen-Schrank (Ist)' },
+    { id: 'led_wide',    name: 'Breiter LED-Spiegel' },
+    { id: 'round_led',   name: '2× Rundspiegel LED' },
+    { id: 'modern_cab',  name: 'Moderner Schrank' }
+  ];
+
+  const WC_OPTIONS = [
+    { id: 'classic_black',    name: 'Schwarz-Deckel (Ist)' },
+    { id: 'modern_white',     name: 'Design spülrandlos' },
+    { id: 'elements_knee_wc', name: 'Design-WC Kniestock' }
+  ];
+
+  const RADIATOR_OPTIONS = [
+    { id: 'classic_panel',   name: 'Flachheizkörper (Ist)' },
+    { id: 'towel_left_wall', name: 'Handtuch-HK links (Elements)' },
+    { id: 'towel_ladder',    name: 'Handtuchheizkörper' },
+    { id: 'none',            name: 'Fußbodenheizung' }
+  ];
+
+  const DOOR_OPTIONS = [
+    { id: 'oak',        name: 'Eiche (Ist)' },
+    { id: 'white',      name: 'Weiß Matt' },
+    { id: 'anthracite', name: 'Anthrazit' }
+  ];
+
+  const MOOD_OPTIONS = [
+    { id: 'day',     name: 'Tageslicht' },
+    { id: 'evening', name: 'Abend-LED' },
+    { id: 'spa',     name: 'Spa-Licht' }
+  ];
+
+  const STYLE_PRESETS = {
+    current: {
+      name: 'Ist-Zustand (Aktuelles Bad)',
+      desc: 'Nachbau Ihrer Fotos: 90er Fliesen, Holzpaneele, Viertelkreisdusche, dunkler Wannensockel, Doppelbecken.',
+      swatches: ['#adb0ae', '#cccecb', '#a7a196', '#333638'],
+      cfg: {
+        floor: 'classic_grey', wall: 'classic_tile', ceiling: 'wood_panels', hardware: 'chrome',
+        shower: 'quarter', showerNiche: false, bathtub: 'classic_dark',
+        vanity: 'classic_double', vanityFinish: 'white_matte', mirror: 'classic_cab',
+        wc: 'classic_black', radiator: 'classic_panel', door: 'oak',
+        mood: 'evening', ledAccents: false, decor: true
+      }
+    },
+    elements_plan: {
+      name: 'Elements Entwurf (Vorlage)',
+      desc: 'Nachbau Ihrer Elements-Planung: Taupe-Boden & Akzentwand, Weißputz, halbfreistehende Wanne quer vor Trennwand, Walk-In-Dusche, Eiche-Waschtisch mit 2 runden Becken, Handtuch-HK links.',
+      swatches: ['#9b938c', '#f2f1ee', '#c6a27b', '#cfd3d6'],
+      cfg: {
+        floor: 'taupe_stone', wall: 'elements_two_tone', ceiling: 'plaster_white', hardware: 'chrome',
+        shower: 'walkin_clear', showerNiche: false, bathtub: 'elements_peninsula',
+        vanity: 'double_bowl', vanityFinish: 'oak_nat', mirror: 'led_wide',
+        wc: 'elements_knee_wc', radiator: 'towel_left_wall', door: 'white',
+        mood: 'day', ledAccents: false, decor: false
+      }
+    },
+    modern_spa: {
+      name: 'Modern Spa (Beton & Eiche)',
+      desc: 'Helle Betonoptik, Glattputz weiß, Eichen-Waschtisch mit Aufsatzbecken, Walk-In-Dusche & LED-Spiegel.',
+      swatches: ['#b9b5ad', '#f1f0ec', '#b98f61', '#1e1f21'],
+      cfg: {
+        floor: 'concrete_light', wall: 'concrete_wall', ceiling: 'plaster_white', hardware: 'black',
+        shower: 'walkin_clear', showerNiche: true, bathtub: 'modern_led',
+        vanity: 'double_bowl', vanityFinish: 'oak_nat', mirror: 'led_wide',
+        wc: 'modern_white', radiator: 'towel_ladder', door: 'white',
+        mood: 'day', ledAccents: true, decor: true
+      }
+    },
+    japandi: {
+      name: 'Japandi Naturstein',
+      desc: 'Warmer Travertin, Akustikpaneele an der Schräge, freistehende Oval-Wanne, Nussbaum & Messing.',
+      swatches: ['#c1b299', '#d5cdc1', '#6b4d37', '#c29e58'],
+      cfg: {
+        floor: 'travertine', wall: 'greige_stone', ceiling: 'oak_slats', hardware: 'brass',
+        shower: 'walkin_clear', showerNiche: true, bathtub: 'freestanding',
+        vanity: 'double_bowl', vanityFinish: 'walnut', mirror: 'round_led',
+        wc: 'modern_white', radiator: 'none', door: 'white',
+        mood: 'spa', ledAccents: true, decor: true
+      }
+    },
+    hotel_dark: {
+      name: 'Hotel Anthrazit',
+      desc: 'Edler Schieferboden, Carrara-Wände, Walk-In Rauchglas im Loft-Look, Schwarz-Matt & LED-Akzente.',
+      swatches: ['#2d3136', '#dcdedf', '#3a3e44', '#16171a'],
+      cfg: {
+        floor: 'slate_dark', wall: 'anthracite_wall', ceiling: 'plaster_white', hardware: 'black',
+        shower: 'walkin_loft', showerNiche: true, bathtub: 'modern_led',
+        vanity: 'double_int', vanityFinish: 'anthracite_matte', mirror: 'led_wide',
+        wc: 'modern_white', radiator: 'towel_ladder', door: 'anthracite',
+        mood: 'evening', ledAccents: true, decor: true
+      }
+    },
+    scandi: {
+      name: 'Skandi Hell (Terrazzo & Salbei)',
+      desc: 'Heller Terrazzo, Salbei-Wände, weiß lasierte Decke, Single-XL Waschtisch mit Hochschrank.',
+      swatches: ['#d3cec4', '#a9baa8', '#eceae4', '#9ca2a8'],
+      cfg: {
+        floor: 'terrazzo', wall: 'sage_plaster', ceiling: 'white_wood', hardware: 'steel',
+        shower: 'walkin_smoked', showerNiche: true, bathtub: 'bench',
+        vanity: 'single_tall', vanityFinish: 'sage_matte', mirror: 'round_led',
+        wc: 'modern_white', radiator: 'towel_ladder', door: 'white',
+        mood: 'day', ledAccents: true, decor: true
+      }
+    }
+  };
+
+  const DEFAULT_DIMS = { W: 3.55, L: 3.65, H: 2.45, kneeH: 1.15 };
+
+  let activePreset = 'elements_plan';
+  let viewMode = 'after'; // 'before' | 'after'
+  let afterConfig = { ...STYLE_PRESETS.elements_plan.cfg };
+  let dims = { ...DEFAULT_DIMS };
+  let doorOpen = false;
+  let brightness = 1.0;
+  let selectedObject = null;
+  let navMode = 'orbit'; // 'orbit' | 'walk'
+  let activeTab = 'styles';
+
+  function getConfig() {
+    return viewMode === 'before' ? STYLE_PRESETS.current.cfg : afterConfig;
+  }
+
+  function slopeStartX(d = dims) {
+    return Math.max(d.W * 0.50, d.W - (d.H - d.kneeH) * 1.05);
+  }
+
+  function roofYAt(x, d = dims) {
+    const sx = slopeStartX(d);
+    if (x <= sx) return d.H;
+    const t = Math.min(1, (x - sx) / Math.max(0.01, d.W - sx));
+    return d.H + (d.kneeH - d.H) * t;
+  }
+
+  // =========================================================================
+  // 2. MATH UTILITIES (Column-major mat4 for WebGL)
+  // =========================================================================
+  const V3 = {
+    sub: (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]],
+    add: (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]],
+    mul: (a, s) => [a[0] * s, a[1] * s, a[2] * s],
+    dot: (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
+    cross: (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]],
+    len: (a) => Math.hypot(a[0], a[1], a[2]),
+    norm: (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; },
+    lerp: (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
+  };
+
+  function mat4Perspective(fovRad, aspect, near, far) {
+    const f = 1 / Math.tan(fovRad / 2);
+    const nf = 1 / (near - far);
+    return new Float32Array([
+      f / aspect, 0, 0, 0,
+      0, f, 0, 0,
+      0, 0, (far + near) * nf, -1,
+      0, 0, 2 * far * near * nf, 0
+    ]);
+  }
+
+  function mat4LookAt(eye, target, up) {
+    const z = V3.norm(V3.sub(eye, target));
+    const x = V3.norm(V3.cross(up, z));
+    const y = V3.cross(z, x);
+    return new Float32Array([
+      x[0], y[0], z[0], 0,
+      x[1], y[1], z[1], 0,
+      x[2], y[2], z[2], 0,
+      -V3.dot(x, eye), -V3.dot(y, eye), -V3.dot(z, eye), 1
+    ]);
+  }
+
+  function mat4Mul(a, b) {
+    const o = new Float32Array(16);
+    for (let i = 0; i < 4; i++) {
+      for (let j = 0; j < 4; j++) {
+        o[j * 4 + i] =
+          a[0 * 4 + i] * b[j * 4 + 0] +
+          a[1 * 4 + i] * b[j * 4 + 1] +
+          a[2 * 4 + i] * b[j * 4 + 2] +
+          a[3 * 4 + i] * b[j * 4 + 3];
+      }
+    }
+    return o;
+  }
+
+  function mat4Invert(m) {
+    const inv = new Float32Array(16);
+    inv[0] = m[5]*m[10]*m[15] - m[5]*m[11]*m[14] - m[9]*m[6]*m[15] + m[9]*m[7]*m[14] + m[13]*m[6]*m[11] - m[13]*m[7]*m[10];
+    inv[4] = -m[4]*m[10]*m[15] + m[4]*m[11]*m[14] + m[8]*m[6]*m[15] - m[8]*m[7]*m[14] - m[12]*m[6]*m[11] + m[12]*m[7]*m[10];
+    inv[8] = m[4]*m[9]*m[15] - m[4]*m[11]*m[13] - m[8]*m[5]*m[15] + m[8]*m[7]*m[13] + m[12]*m[5]*m[11] - m[12]*m[7]*m[9];
+    inv[12] = -m[4]*m[9]*m[14] + m[4]*m[10]*m[13] + m[8]*m[5]*m[14] - m[8]*m[6]*m[13] - m[12]*m[5]*m[10] + m[12]*m[6]*m[9];
+    inv[1] = -m[1]*m[10]*m[15] + m[1]*m[11]*m[14] + m[9]*m[2]*m[15] - m[9]*m[3]*m[14] - m[13]*m[2]*m[11] + m[13]*m[3]*m[10];
+    inv[5] = m[0]*m[10]*m[15] - m[0]*m[11]*m[14] - m[8]*m[2]*m[15] + m[8]*m[3]*m[14] + m[12]*m[2]*m[11] - m[12]*m[3]*m[10];
+    inv[9] = -m[0]*m[9]*m[15] + m[0]*m[11]*m[13] - m[8]*m[1]*m[15] + m[8]*m[3]*m[13] + m[12]*m[1]*m[11] - m[12]*m[3]*m[9];
+    inv[13] = m[0]*m[9]*m[14] - m[0]*m[10]*m[13] - m[8]*m[1]*m[14] + m[8]*m[2]*m[13] + m[12]*m[1]*m[10] - m[12]*m[2]*m[9];
+    inv[2] = m[1]*m[6]*m[15] - m[1]*m[7]*m[14] - m[5]*m[2]*m[15] + m[5]*m[3]*m[14] + m[13]*m[2]*m[7] - m[13]*m[3]*m[6];
+    inv[6] = -m[0]*m[6]*m[15] + m[0]*m[7]*m[14] + m[4]*m[2]*m[15] - m[4]*m[3]*m[14] - m[12]*m[2]*m[7] + m[12]*m[3]*m[6];
+    inv[10] = m[0]*m[5]*m[15] - m[0]*m[7]*m[13] - m[4]*m[1]*m[15] + m[4]*m[3]*m[13] + m[12]*m[1]*m[7] - m[12]*m[3]*m[5];
+    inv[14] = -m[0]*m[5]*m[14] + m[0]*m[6]*m[13] + m[4]*m[1]*m[14] - m[4]*m[2]*m[13] - m[12]*m[1]*m[6] + m[12]*m[2]*m[5];
+    inv[3] = -m[1]*m[6]*m[11] + m[1]*m[7]*m[10] + m[5]*m[2]*m[11] - m[5]*m[3]*m[10] - m[9]*m[2]*m[7] + m[9]*m[3]*m[6];
+    inv[7] = m[0]*m[6]*m[11] - m[0]*m[7]*m[10] - m[4]*m[2]*m[11] + m[4]*m[3]*m[10] + m[8]*m[2]*m[7] - m[8]*m[3]*m[6];
+    inv[11] = -m[0]*m[5]*m[11] + m[0]*m[7]*m[9] + m[4]*m[1]*m[11] - m[4]*m[3]*m[9] - m[8]*m[1]*m[7] + m[8]*m[3]*m[5];
+    inv[15] = m[0]*m[5]*m[10] - m[0]*m[6]*m[9] - m[4]*m[1]*m[10] + m[4]*m[2]*m[9] + m[8]*m[1]*m[6] - m[8]*m[2]*m[5];
+    let det = m[0]*inv[0] + m[1]*inv[4] + m[2]*inv[8] + m[3]*inv[12];
+    if (!det) return null;
+    det = 1 / det;
+    for (let i = 0; i < 16; i++) inv[i] *= det;
+    return inv;
+  }
+
+  function hexToRgb(hex) {
+    const h = hex.replace('#', '');
+    return [parseInt(h.slice(0, 2), 16) / 255, parseInt(h.slice(2, 4), 16) / 255, parseInt(h.slice(4, 6), 16) / 255];
+  }
+
+  // Deterministic PRNG for procedural textures
+  function makeRng(seed) {
+    let s = seed >>> 0;
+    return () => {
+      s = (s * 1664525 + 1013904223) >>> 0;
+      return s / 4294967296;
+    };
+  }
+
+  // =========================================================================
+  // 3. WEBGL INITIALIZATION & SHADERS
+  // =========================================================================
+  const canvas = document.getElementById('gl-canvas');
+  const gl = canvas.getContext('webgl', { antialias: true, preserveDrawingBuffer: true, alpha: false });
+  if (!gl) {
+    document.getElementById('webgl-error').classList.remove('hidden');
+    return;
+  }
+  const anisoExt = gl.getExtension('EXT_texture_filter_anisotropic') || gl.getExtension('WEBKIT_EXT_texture_filter_anisotropic');
+  const maxAniso = anisoExt ? gl.getParameter(anisoExt.MAX_TEXTURE_MAX_ANISOTROPY_EXT) : 1;
+
+  const VS_SRC = `
+    attribute vec3 aPos;
+    attribute vec3 aNorm;
+    attribute vec2 aUV;
+    attribute float aAO;
+    uniform mat4 uVP;
+    varying vec3 vPos;
+    varying vec3 vNorm;
+    varying vec2 vUV;
+    varying float vAO;
+    void main() {
+      vPos = aPos;
+      vNorm = aNorm;
+      vUV = aUV;
+      vAO = aAO;
+      gl_Position = uVP * vec4(aPos, 1.0);
+    }
+  `;
+
+  const FS_SRC = `
+    precision mediump float;
+    varying vec3 vPos;
+    varying vec3 vNorm;
+    varying vec2 vUV;
+    varying float vAO;
+
+    uniform vec3 uCamPos;
+    uniform vec3 uColor;
+    uniform float uAlpha;
+    uniform float uRough;
+    uniform float uMetal;
+    uniform vec3 uEmissive;
+    uniform float uSelected;
+    uniform float uIsGlass;
+    uniform float uIsMirror;
+    uniform float uUseTex;
+    uniform sampler2D uTex;
+
+    uniform vec3 uHemiSky;
+    uniform vec3 uHemiGround;
+    uniform vec3 uLightPos[5];
+    uniform vec3 uLightCol[5];
+    uniform float uLightRad[5];
+
+    void main() {
+      vec3 N = normalize(vNorm);
+      vec3 V = normalize(uCamPos - vPos);
+      if (dot(N, V) < 0.0 && uIsGlass > 0.5) N = -N;
+
+      vec3 albedo = uColor;
+      if (uUseTex > 0.5) {
+        vec3 tex = texture2D(uTex, vUV).rgb;
+        // convert sRGB tex to linear approx
+        albedo *= pow(tex, vec3(2.15));
+      }
+
+      // Stylized reflective mirror appearance
+      if (uIsMirror > 0.5) {
+        vec3 R = reflect(-V, N);
+        float grad = clamp(R.y * 0.5 + 0.5, 0.0, 1.0);
+        vec3 roomRefl = mix(vec3(0.42, 0.43, 0.45), vec3(0.76, 0.80, 0.84), grad);
+        float streak = smoothstep(0.62, 0.88, sin(vUV.x * 5.0 + vUV.y * 3.0 + R.x * 2.5) * 0.5 + 0.5) * 0.14;
+        float fres = pow(1.0 - max(dot(N, V), 0.0), 3.0) * 0.25;
+        vec3 mCol = (roomRefl + vec3(streak + fres)) * uColor + uEmissive;
+        mCol = mCol / (mCol + vec3(1.0));
+        gl_FragColor = vec4(pow(mCol, vec3(1.0 / 2.2)), 1.0);
+        return;
+      }
+
+      // Ambient hemisphere
+      float hemi = N.y * 0.5 + 0.5;
+      vec3 ambient = mix(uHemiGround, uHemiSky, hemi) * albedo * vAO;
+
+      vec3 diffSum = vec3(0.0);
+      vec3 specSum = vec3(0.0);
+      float shininess = mix(110.0, 6.0, clamp(uRough, 0.0, 1.0));
+      vec3 F0 = mix(vec3(0.04), albedo, uMetal);
+
+      for (int i = 0; i < 5; i++) {
+        vec3 Lvec = uLightPos[i] - vPos;
+        float dist = length(Lvec);
+        vec3 L = Lvec / max(dist, 0.0001);
+        float att = 1.0 / (1.0 + (dist * dist) / max(uLightRad[i] * uLightRad[i], 0.2));
+        float ndl = max(dot(N, L), 0.0);
+        diffSum += uLightCol[i] * albedo * ndl * att;
+
+        vec3 H = normalize(L + V);
+        float ndh = max(dot(N, H), 0.0);
+        float spec = pow(ndh, shininess) * mix(0.85, 0.08, uRough);
+        specSum += uLightCol[i] * F0 * spec * att * (1.2 + uMetal * 2.4);
+      }
+
+      vec3 col = ambient + diffSum * (1.0 - uMetal * 0.72) + specSum + uEmissive;
+
+      // Subtle selection tint
+      if (uSelected > 0.5) {
+        float rim = pow(1.0 - max(dot(N, V), 0.0), 2.2);
+        col += vec3(0.14, 0.34, 0.62) * (0.28 + rim * 0.8);
+      }
+
+      float alpha = uAlpha;
+      if (uIsGlass > 0.5) {
+        float fres = pow(1.0 - max(dot(N, V), 0.0), 3.0);
+        alpha = clamp(uAlpha + fres * 0.42, 0.1, 0.92);
+        col += vec3(0.75, 0.84, 0.92) * fres * 0.25;
+      }
+
+      // Filmic tone-mapping (soft Reinhard) + gamma
+      col = (col * 1.15) / (col * 1.0 + vec3(0.92));
+      col = pow(clamp(col, 0.0, 1.0), vec3(1.0 / 2.2));
+      gl_FragColor = vec4(col, alpha);
+    }
+  `;
+
+  function compileShader(type, src) {
+    const sh = gl.createShader(type);
+    gl.shaderSource(sh, src);
+    gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+      console.error('Shader error:', gl.getShaderInfoLog(sh));
+    }
+    return sh;
+  }
+
+  const prog = gl.createProgram();
+  gl.attachShader(prog, compileShader(gl.VERTEX_SHADER, VS_SRC));
+  gl.attachShader(prog, compileShader(gl.FRAGMENT_SHADER, FS_SRC));
+  gl.linkProgram(prog);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+    console.error('Program link error:', gl.getProgramInfoLog(prog));
+  }
+  gl.useProgram(prog);
+
+  const locs = {
+    aPos: gl.getAttribLocation(prog, 'aPos'),
+    aNorm: gl.getAttribLocation(prog, 'aNorm'),
+    aUV: gl.getAttribLocation(prog, 'aUV'),
+    aAO: gl.getAttribLocation(prog, 'aAO'),
+    uVP: gl.getUniformLocation(prog, 'uVP'),
+    uCamPos: gl.getUniformLocation(prog, 'uCamPos'),
+    uColor: gl.getUniformLocation(prog, 'uColor'),
+    uAlpha: gl.getUniformLocation(prog, 'uAlpha'),
+    uRough: gl.getUniformLocation(prog, 'uRough'),
+    uMetal: gl.getUniformLocation(prog, 'uMetal'),
+    uEmissive: gl.getUniformLocation(prog, 'uEmissive'),
+    uSelected: gl.getUniformLocation(prog, 'uSelected'),
+    uIsGlass: gl.getUniformLocation(prog, 'uIsGlass'),
+    uIsMirror: gl.getUniformLocation(prog, 'uIsMirror'),
+    uUseTex: gl.getUniformLocation(prog, 'uUseTex'),
+    uTex: gl.getUniformLocation(prog, 'uTex'),
+    uHemiSky: gl.getUniformLocation(prog, 'uHemiSky'),
+    uHemiGround: gl.getUniformLocation(prog, 'uHemiGround'),
+    uLightPos: gl.getUniformLocation(prog, 'uLightPos[0]'),
+    uLightCol: gl.getUniformLocation(prog, 'uLightCol[0]'),
+    uLightRad: gl.getUniformLocation(prog, 'uLightRad[0]')
+  };
+
+  // =========================================================================
+  // 4. PROCEDURAL HIGH-RES TEXTURE GENERATOR (512x512, mipmapped)
+  // =========================================================================
+  const texCache = new Map();
+
+  function getTexture(name) {
+    if (!name) return null;
+    if (texCache.has(name)) return texCache.get(name);
+    const size = 512;
+    const c = document.createElement('canvas');
+    c.width = size; c.height = size;
+    const ctx = c.getContext('2d');
+    const rng = makeRng([...name].reduce((a, ch) => a * 31 + ch.charCodeAt(0), 7));
+
+    function fillNoise(baseRGB, variance, count, rMin = 2, rMax = 24, alpha = 0.08) {
+      ctx.fillStyle = `rgb(${baseRGB[0]},${baseRGB[1]},${baseRGB[2]})`;
+      ctx.fillRect(0, 0, size, size);
+      for (let i = 0; i < count; i++) {
+        const d = (rng() - 0.5) * variance;
+        const r = Math.max(0, Math.min(255, baseRGB[0] + d));
+        const g = Math.max(0, Math.min(255, baseRGB[1] + d));
+        const b = Math.max(0, Math.min(255, baseRGB[2] + d));
+        ctx.fillStyle = `rgba(${r|0},${g|0},${b|0},${alpha})`;
+        const x = rng() * size, y = rng() * size, rad = rMin + rng() * (rMax - rMin);
+        ctx.beginPath(); ctx.arc(x, y, rad, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    function drawVeins(color, count, widthMax, alpha) {
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.globalAlpha = alpha;
+      for (let i = 0; i < count; i++) {
+        ctx.lineWidth = 0.7 + rng() * widthMax;
+        ctx.beginPath();
+        let x = rng() * size, y = rng() * size;
+        ctx.moveTo(x, y);
+        const angle = (rng() - 0.25) * 0.9;
+        for (let s = 0; s < 10; s++) {
+          x += Math.cos(angle) * (size / 8) + (rng() - 0.5) * 28;
+          y += Math.sin(angle) * (size / 8) + (rng() - 0.5) * 28;
+          ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function drawTileGrid(cols, rows, baseRGB, variation, groutColor, groutW, veinColor, veinAlpha, speckles = false) {
+      ctx.fillStyle = groutColor;
+      ctx.fillRect(0, 0, size, size);
+      const tw = size / cols, th = size / rows;
+      for (let r = 0; r < rows; r++) {
+        for (let col = 0; col < cols; col++) {
+          const dv = (rng() - 0.5) * variation;
+          const x = col * tw + groutW / 2;
+          const y = r * th + groutW / 2;
+          const w = tw - groutW;
+          const h = th - groutW;
+          ctx.save();
+          ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+          const cr = Math.max(0, Math.min(255, baseRGB[0] + dv));
+          const cg = Math.max(0, Math.min(255, baseRGB[1] + dv));
+          const cb = Math.max(0, Math.min(255, baseRGB[2] + dv));
+          ctx.fillStyle = `rgb(${cr|0},${cg|0},${cb|0})`;
+          ctx.fillRect(x, y, w, h);
+          // Clouding inside tile
+          for (let k = 0; k < 28; k++) {
+            const kd = (rng() - 0.5) * (variation * 1.3 + 12);
+            ctx.fillStyle = `rgba(${Math.max(0,Math.min(255,cr+kd))|0},${Math.max(0,Math.min(255,cg+kd))|0},${Math.max(0,Math.min(255,cb+kd))|0},0.09)`;
+            ctx.beginPath();
+            ctx.ellipse(x + rng() * w, y + rng() * h, 14 + rng() * 44, 8 + rng() * 24, rng() * Math.PI, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          if (veinColor && veinAlpha > 0) {
+            ctx.strokeStyle = veinColor;
+            ctx.globalAlpha = veinAlpha;
+            for (let v = 0; v < 4; v++) {
+              ctx.lineWidth = 0.8 + rng() * 2.2;
+              ctx.beginPath();
+              let vx = x + rng() * w * 0.4, vy = y + rng() * h;
+              ctx.moveTo(vx, vy);
+              for (let s = 0; s < 5; s++) {
+                vx += w * 0.22 + (rng() - 0.5) * 20;
+                vy += (rng() - 0.5) * h * 0.45;
+                ctx.lineTo(vx, vy);
+              }
+              ctx.stroke();
+            }
+            ctx.globalAlpha = 1;
+          }
+          if (speckles) {
+            for (let s = 0; s < 90; s++) {
+              const p = rng();
+              ctx.fillStyle = p < 0.35 ? '#7c7870' : p < 0.65 ? '#b38b67' : p < 0.85 ? '#4c5259' : '#f7f5f0';
+              ctx.globalAlpha = 0.72;
+              ctx.beginPath();
+              const sr = 1.4 + rng() * 4.5;
+              ctx.ellipse(x + rng() * w, y + rng() * h, sr, sr * (0.5 + rng() * 0.6), rng() * Math.PI, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            ctx.globalAlpha = 1;
+          }
+          ctx.restore();
+        }
+      }
+    }
+
+    function drawWood(baseRGB, grainRGB, planks = 0, plankGapColor = '#6f6a61', gapW = 3, horizontal = false) {
+      fillNoise(baseRGB, 18, 120, 6, 30, 0.06);
+      const count = 90;
+      ctx.save();
+      for (let i = 0; i < count; i++) {
+        const y = rng() * size;
+        ctx.strokeStyle = grainRGB;
+        ctx.globalAlpha = 0.07 + rng() * 0.14;
+        ctx.lineWidth = 0.8 + rng() * 2.8;
+        ctx.beginPath();
+        if (horizontal) {
+          ctx.moveTo(0, y);
+          for (let x = 0; x <= size; x += 32) {
+            ctx.lineTo(x, y + Math.sin(x * 0.025 + i) * 3.5);
+          }
+        } else {
+          ctx.moveTo(y, 0);
+          for (let x = 0; x <= size; x += 32) {
+            ctx.lineTo(y + Math.sin(x * 0.025 + i) * 3.5, x);
+          }
+        }
+        ctx.stroke();
+      }
+      ctx.restore();
+      if (planks > 0) {
+        const step = size / planks;
+        for (let p = 0; p < planks; p++) {
+          const dv = (rng() - 0.5) * 14;
+          ctx.fillStyle = `rgba(${dv > 0 ? 255 : 0},${dv > 0 ? 255 : 0},${dv > 0 ? 255 : 0},${Math.abs(dv) / 170})`;
+          if (horizontal) ctx.fillRect(0, p * step, size, step);
+          else ctx.fillRect(p * step, 0, step, size);
+
+          ctx.fillStyle = plankGapColor;
+          if (horizontal) {
+            ctx.fillRect(0, p * step, size, gapW);
+            ctx.fillStyle = 'rgba(255,255,255,0.22)';
+            ctx.fillRect(0, p * step + gapW, size, 1.5);
+          } else {
+            ctx.fillRect(p * step, 0, gapW, size);
+            ctx.fillStyle = 'rgba(255,255,255,0.20)';
+            ctx.fillRect(p * step + gapW, 0, 1.5, size);
+          }
+        }
+      }
+    }
+
+    switch (name) {
+      case 'classic_grey':
+        drawTileGrid(3, 3, [202, 203, 201], 14, '#7d7f7c', 5, '#929592', 0.25);
+        break;
+      case 'classic_tile':
+        drawTileGrid(4, 3, [224, 224, 222], 12, '#9c9e9b', 4, '#afb2af', 0.18);
+        break;
+      case 'dark_marble':
+        drawTileGrid(2, 2, [58, 61, 64], 16, '#8f9190', 5, '#c4c7ca', 0.32);
+        break;
+      case 'concrete_light':
+        drawTileGrid(2, 2, [207, 204, 198], 10, '#aba79f', 3, '#97938c', 0.12);
+        break;
+      case 'concrete_dark':
+        drawTileGrid(2, 2, [82, 85, 90], 12, '#3a3d42', 3, '#b5b8bc', 0.10);
+        break;
+      case 'concrete_wall':
+        drawTileGrid(2, 1, [208, 207, 201], 9, '#b5b3ac', 2.5, '#9f9d97', 0.11);
+        break;
+      case 'taupe_stone':
+        drawTileGrid(2, 2, [158, 150, 143], 11, '#8c847d', 2.5, '#b8b0a8', 0.14);
+        break;
+      case 'elements_two_tone':
+        fillNoise([242, 241, 238], 7, 260, 5, 24, 0.04);
+        break;
+      case 'large_white':
+        drawTileGrid(2, 1, [238, 237, 233], 6, '#cbc8c1', 2.5, '#dedcd6', 0.08);
+        break;
+      case 'greige_stone':
+        drawTileGrid(2, 1, [208, 199, 185], 12, '#b0a594', 2.5, '#8e816e', 0.16);
+        break;
+      case 'travertine':
+        drawTileGrid(2, 2, [212, 198, 176], 16, '#b0a089', 3, '#948168', 0.24);
+        break;
+      case 'oak_plank':
+        drawWood([188, 149, 108], '#7c5733', 6, '#7a5937', 2, true);
+        break;
+      case 'terrazzo':
+        drawTileGrid(2, 2, [232, 227, 219], 8, '#bfb9ae', 2.5, null, 0, true);
+        break;
+      case 'slate_dark':
+        drawTileGrid(2, 2, [60, 65, 71], 14, '#2b2e33', 3, '#7b828a', 0.18);
+        break;
+      case 'carrara':
+        drawTileGrid(2, 1, [242, 242, 240], 7, '#cfd1d2', 2.2, '#9fa4a9', 0.34);
+        break;
+      case 'sage_plaster':
+        fillNoise([186, 201, 184], 16, 420, 4, 28, 0.06);
+        drawVeins('#8ea38c', 10, 3, 0.08);
+        break;
+      case 'anthracite_wall':
+        drawTileGrid(2, 1, [74, 78, 84], 10, '#36393e', 2.5, '#9298a0', 0.14);
+        break;
+      case 'wood_panels':
+        drawWood([190, 184, 174], '#8f877b', 6, '#5c554c', 6, false);
+        break;
+      case 'white_wood':
+        drawWood([232, 229, 222], '#c9c4ba', 6, '#aba59c', 5, false);
+        break;
+      case 'plaster_white':
+        fillNoise([242, 240, 236], 8, 300, 5, 26, 0.05);
+        break;
+      case 'oak_slats':
+        ctx.fillStyle = '#262320';
+        ctx.fillRect(0, 0, size, size);
+        for (let i = 0; i < 16; i++) {
+          const x = i * (size / 16) + 2;
+          const w = size / 16 - 9;
+          const dv = (rng() - 0.5) * 18;
+          ctx.fillStyle = `rgb(${(188+dv)|0},${(148+dv)|0},${(104+dv)|0})`;
+          ctx.fillRect(x, 0, w, size);
+          ctx.fillStyle = 'rgba(70,45,20,0.22)';
+          ctx.fillRect(x + w - 2, 0, 2, size);
+        }
+        break;
+      case 'oak_nat':
+        drawWood([188, 146, 98], '#7c5328', 0, '#000', 0, true);
+        break;
+      case 'walnut':
+        drawWood([112, 78, 54], '#3d2414', 0, '#000', 0, true);
+        break;
+      case 'oak_door':
+        drawWood([176, 118, 66], '#7a451c', 0, '#000', 0, false);
+        break;
+      case 'white_matte':
+        fillNoise([238, 236, 231], 5, 120, 8, 32, 0.04);
+        break;
+      case 'anthracite_matte':
+        fillNoise([60, 64, 70], 6, 120, 8, 32, 0.04);
+        break;
+      case 'sage_matte':
+        fillNoise([146, 166, 144], 6, 120, 8, 32, 0.04);
+        break;
+      case 'bathmat':
+        fillNoise([74, 72, 69], 26, 900, 1.5, 4.5, 0.25);
+        break;
+      case 'louver_white':
+        ctx.fillStyle = '#e5e3dd';
+        ctx.fillRect(0, 0, size, size);
+        for (let y = 32; y < size - 32; y += 24) {
+          ctx.fillStyle = '#b4b1aa';
+          ctx.fillRect(42, y, size - 84, 7);
+          ctx.fillStyle = '#f5f4f0';
+          ctx.fillRect(42, y + 7, size - 84, 5);
+        }
+        ctx.strokeStyle = '#c8c5be';
+        ctx.lineWidth = 10;
+        ctx.strokeRect(20, 20, size - 40, size - 40);
+        break;
+      case 'metal_perf':
+        ctx.fillStyle = '#c0c4c8';
+        ctx.fillRect(0, 0, size, size);
+        ctx.fillStyle = '#474a4e';
+        for (let y = 20; y < size; y += 28) {
+          for (let x = 20; x < size; x += 28) {
+            ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI * 2); ctx.fill();
+          }
+        }
+        break;
+      default:
+        fillNoise([220, 220, 220], 10, 100, 4, 20, 0.05);
+    }
+
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    if (anisoExt) gl.texParameterf(gl.TEXTURE_2D, anisoExt.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, maxAniso));
+    gl.generateMipmap(gl.TEXTURE_2D);
+    texCache.set(name, tex);
+    return tex;
+  }
+
+  // =========================================================================
+  // 5. GEOMETRY BUILDER & SCENE GRAPH
+  // =========================================================================
+  let sceneMeshes = [];
+  let pickBoxes = [];
+
+  function disposeScene() {
+    for (const m of sceneMeshes) {
+      gl.deleteBuffer(m.vboPos);
+      gl.deleteBuffer(m.vboNorm);
+      gl.deleteBuffer(m.vboUV);
+      gl.deleteBuffer(m.vboAO);
+      gl.deleteBuffer(m.ibo);
+    }
+    sceneMeshes = [];
+    pickBoxes = [];
+  }
+
+  class MeshBuilder {
+    constructor(opts = {}) {
+      this.pos = [];
+      this.norm = [];
+      this.uv = [];
+      this.ao = [];
+      this.idx = [];
+      this.opts = {
+        color: [1, 1, 1],
+        alpha: 1,
+        rough: 0.5,
+        metal: 0,
+        emissive: [0, 0, 0],
+        tex: null,
+        wallTag: null,
+        pickId: null,
+        isGlass: false,
+        isMirror: false,
+        doubleSided: false,
+        ...opts
+      };
+    }
+
+    vert(x, y, z, nx, ny, nz, u, v, ao = 1) {
+      this.pos.push(x, y, z);
+      this.norm.push(nx, ny, nz);
+      this.uv.push(u, v);
+      this.ao.push(ao);
+      return this.pos.length / 3 - 1;
+    }
+
+    quad(p0, p1, p2, p3, u0 = 0, v0 = 0, u1 = 1, v1 = 1, nOverride = null, aos = [1, 1, 1, 1]) {
+      const n = nOverride || V3.norm(V3.cross(V3.sub(p1, p0), V3.sub(p2, p0)));
+      const i0 = this.vert(p0[0], p0[1], p0[2], n[0], n[1], n[2], u0, v0, aos[0]);
+      const i1 = this.vert(p1[0], p1[1], p1[2], n[0], n[1], n[2], u1, v0, aos[1]);
+      const i2 = this.vert(p2[0], p2[1], p2[2], n[0], n[1], n[2], u1, v1, aos[2]);
+      const i3 = this.vert(p3[0], p3[1], p3[2], n[0], n[1], n[2], u0, v1, aos[3]);
+      this.idx.push(i0, i1, i2, i0, i2, i3);
+    }
+
+    tri(p0, p1, p2, uv0, uv1, uv2, nOverride = null, ao = 1) {
+      const n = nOverride || V3.norm(V3.cross(V3.sub(p1, p0), V3.sub(p2, p0)));
+      const i0 = this.vert(p0[0], p0[1], p0[2], n[0], n[1], n[2], uv0[0], uv0[1], ao);
+      const i1 = this.vert(p1[0], p1[1], p1[2], n[0], n[1], n[2], uv1[0], uv1[1], ao);
+      const i2 = this.vert(p2[0], p2[1], p2[2], n[0], n[1], n[2], uv2[0], uv2[1], ao);
+      this.idx.push(i0, i1, i2);
+    }
+
+    box(x0, y0, z0, x1, y1, z1, tileScale = 1, aoBottom = 0.72, aoTop = 1.0) {
+      const sx = x1 - x0, sy = y1 - y0, sz = z1 - z0;
+      const sc = tileScale;
+      // +Y top
+      this.quad([x0,y1,z1],[x1,y1,z1],[x1,y1,z0],[x0,y1,z0], 0,0,sx*sc,sz*sc, [0,1,0], [aoTop,aoTop,aoTop,aoTop]);
+      // -Y bottom
+      this.quad([x0,y0,z0],[x1,y0,z0],[x1,y0,z1],[x0,y0,z1], 0,0,sx*sc,sz*sc, [0,-1,0], [aoBottom,aoBottom,aoBottom,aoBottom]);
+      // +Z front
+      this.quad([x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1], 0,0,sx*sc,sy*sc, [0,0,1], [aoBottom,aoBottom,aoTop,aoTop]);
+      // -Z back
+      this.quad([x1,y0,z0],[x0,y0,z0],[x0,y1,z0],[x1,y1,z0], 0,0,sx*sc,sy*sc, [0,0,-1], [aoBottom,aoBottom,aoTop,aoTop]);
+      // +X right
+      this.quad([x1,y0,z1],[x1,y0,z0],[x1,y1,z0],[x1,y1,z1], 0,0,sz*sc,sy*sc, [1,0,0], [aoBottom,aoBottom,aoTop,aoTop]);
+      // -X left
+      this.quad([x0,y0,z0],[x0,y0,z1],[x0,y1,z1],[x0,y1,z0], 0,0,sz*sc,sy*sc, [-1,0,0], [aoBottom,aoBottom,aoTop,aoTop]);
+    }
+
+    cylinder(cx, y0, cz, rTop, rBot, h, segs = 20, capTop = true, capBot = true, aoBot = 0.72) {
+      for (let i = 0; i < segs; i++) {
+        const a0 = (i / segs) * Math.PI * 2;
+        const a1 = ((i + 1) / segs) * Math.PI * 2;
+        const c0 = Math.cos(a0), s0 = Math.sin(a0);
+        const c1 = Math.cos(a1), s1 = Math.sin(a1);
+        const i0 = this.vert(cx + c0 * rBot, y0, cz + s0 * rBot, c0, 0, s0, i / segs, 0, aoBot);
+        const i1 = this.vert(cx + c1 * rBot, y0, cz + s1 * rBot, c1, 0, s1, (i + 1) / segs, 0, aoBot);
+        const i2 = this.vert(cx + c1 * rTop, y0 + h, cz + s1 * rTop, c1, 0, s1, (i + 1) / segs, 1, 1);
+        const i3 = this.vert(cx + c0 * rTop, y0 + h, cz + s0 * rTop, c0, 0, s0, i / segs, 1, 1);
+        this.idx.push(i0, i2, i1, i0, i3, i2);
+        if (capTop) {
+          this.tri([cx, y0 + h, cz], [cx + c1 * rTop, y0 + h, cz + s1 * rTop], [cx + c0 * rTop, y0 + h, cz + s0 * rTop], [0.5,0.5],[1,0],[0,1],[0,1,0],1);
+        }
+        if (capBot) {
+          this.tri([cx, y0, cz], [cx + c0 * rBot, y0, cz + s0 * rBot], [cx + c1 * rBot, y0, cz + s1 * rBot], [0.5,0.5],[0,1],[1,0],[0,-1,0],aoBot);
+        }
+      }
+    }
+
+    cylAxis(p0, p1, r, segs = 12) {
+      const axis = V3.sub(p1, p0);
+      const len = V3.len(axis);
+      if (len < 1e-5) return;
+      const d = V3.mul(axis, 1 / len);
+      const ref = Math.abs(d[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+      const u = V3.norm(V3.cross(ref, d));
+      const v = V3.cross(d, u);
+      for (let i = 0; i < segs; i++) {
+        const a0 = (i / segs) * Math.PI * 2;
+        const a1 = ((i + 1) / segs) * Math.PI * 2;
+        const n0 = V3.add(V3.mul(u, Math.cos(a0)), V3.mul(v, Math.sin(a0)));
+        const n1 = V3.add(V3.mul(u, Math.cos(a1)), V3.mul(v, Math.sin(a1)));
+        const q0 = V3.add(p0, V3.mul(n0, r));
+        const q1 = V3.add(p0, V3.mul(n1, r));
+        const q2 = V3.add(p1, V3.mul(n1, r));
+        const q3 = V3.add(p1, V3.mul(n0, r));
+        const i0 = this.vert(q0[0], q0[1], q0[2], n0[0], n0[1], n0[2], 0, 0, 0.92);
+        const i1 = this.vert(q1[0], q1[1], q1[2], n1[0], n1[1], n1[2], 1, 0, 0.92);
+        const i2 = this.vert(q2[0], q2[1], q2[2], n1[0], n1[1], n1[2], 1, 1, 0.96);
+        const i3 = this.vert(q3[0], q3[1], q3[2], n0[0], n0[1], n0[2], 0, 1, 0.96);
+        this.idx.push(i0, i1, i2, i0, i2, i3);
+      }
+    }
+
+    // Oval bowl/tub shell (open top or capped)
+    ovalBowl(cx, yBot, cz, rx, rz, h, wallT = 0.04, segs = 28, innerColorAO = 0.72) {
+      const rxIn = Math.max(0.05, rx - wallT);
+      const rzIn = Math.max(0.05, rz - wallT);
+      for (let i = 0; i < segs; i++) {
+        const a0 = (i / segs) * Math.PI * 2;
+        const a1 = ((i + 1) / segs) * Math.PI * 2;
+        const c0 = Math.cos(a0), s0 = Math.sin(a0);
+        const c1 = Math.cos(a1), s1 = Math.sin(a1);
+        const n0 = V3.norm([c0 / rx, 0, s0 / rz]);
+        const n1 = V3.norm([c1 / rx, 0, s1 / rz]);
+        // Outer wall (slightly tapered inward at bottom)
+        const ob0 = [cx + c0 * rx * 0.88, yBot, cz + s0 * rz * 0.88];
+        const ob1 = [cx + c1 * rx * 0.88, yBot, cz + s1 * rz * 0.88];
+        const ot0 = [cx + c0 * rx, yBot + h, cz + s0 * rz];
+        const ot1 = [cx + c1 * rx, yBot + h, cz + s1 * rz];
+        const i0 = this.vert(...ob0, ...n0, i / segs, 0, 0.72);
+        const i1 = this.vert(...ob1, ...n1, (i + 1) / segs, 0, 0.72);
+        const i2 = this.vert(...ot1, ...n1, (i + 1) / segs, 1, 1);
+        const i3 = this.vert(...ot0, ...n0, i / segs, 1, 1);
+        this.idx.push(i0, i2, i1, i0, i3, i2);
+
+        // Top rim
+        const it0 = [cx + c0 * rxIn, yBot + h, cz + s0 * rzIn];
+        const it1 = [cx + c1 * rxIn, yBot + h, cz + s1 * rzIn];
+        this.quad(ot0, it0, it1, ot1, 0, 0, 1, 1, [0, 1, 0], [1, 1, 1, 1]);
+
+        // Inner wall
+        const ib0 = [cx + c0 * rxIn * 0.82, yBot + 0.05, cz + s0 * rzIn * 0.82];
+        const ib1 = [cx + c1 * rxIn * 0.82, yBot + 0.05, cz + s1 * rzIn * 0.82];
+        const ni0 = [-n0[0], 0.15, -n0[2]];
+        const ni1 = [-n1[0], 0.15, -n1[2]];
+        const j0 = this.vert(...ib0, ...ni0, i / segs, 0, innerColorAO);
+        const j1 = this.vert(...ib1, ...ni1, (i + 1) / segs, 0, innerColorAO);
+        const j2 = this.vert(...it1, ...ni1, (i + 1) / segs, 1, 0.96);
+        const j3 = this.vert(...it0, ...ni0, i / segs, 1, 0.96);
+        this.idx.push(j0, j1, j2, j0, j2, j3);
+
+        // Inner floor
+        this.tri([cx, yBot + 0.05, cz], ib1, ib0, [0.5, 0.5], [1, 0], [0, 0], [0, 1, 0], innerColorAO);
+      }
+    }
+
+    // Quarter-circle vertical wall arc centered at (cx, cz), sweeping angles aStart..aEnd
+    arcWall(cx, cz, r, y0, y1, aStart, aEnd, segs = 20, aoBot = 0.78, thick = 0.0) {
+      for (let i = 0; i < segs; i++) {
+        const a0 = aStart + (i / segs) * (aEnd - aStart);
+        const a1 = aStart + ((i + 1) / segs) * (aEnd - aStart);
+        const c0 = Math.cos(a0), s0 = Math.sin(a0);
+        const c1 = Math.cos(a1), s1 = Math.sin(a1);
+        const u0 = (i / segs) * 2.0, u1 = ((i + 1) / segs) * 2.0;
+        const p0 = [cx + c0 * r, y0, cz + s0 * r];
+        const p1 = [cx + c1 * r, y0, cz + s1 * r];
+        const p2 = [cx + c1 * r, y1, cz + s1 * r];
+        const p3 = [cx + c0 * r, y1, cz + s0 * r];
+        const i0 = this.vert(...p0, c0, 0, s0, u0, 0, aoBot);
+        const i1 = this.vert(...p1, c1, 0, s1, u1, 0, aoBot);
+        const i2 = this.vert(...p2, c1, 0, s1, u1, (y1 - y0) * 1.4, 1);
+        const i3 = this.vert(...p3, c0, 0, s0, u0, (y1 - y0) * 1.4, 1);
+        this.idx.push(i0, i2, i1, i0, i3, i2);
+        if (thick > 0) {
+          const ri = r - thick;
+          const q0 = [cx + c0 * ri, y1, cz + s0 * ri];
+          const q1 = [cx + c1 * ri, y1, cz + s1 * ri];
+          this.quad(p3, q0, q1, p2, 0, 0, 1, 1, [0, 1, 0], [1, 1, 1, 1]);
+        }
+      }
+    }
+
+    // Quarter-circle horizontal disk
+    arcCap(cx, cz, r, y, aStart, aEnd, segs = 20, ny = 1, ao = 1) {
+      for (let i = 0; i < segs; i++) {
+        const a0 = aStart + (i / segs) * (aEnd - aStart);
+        const a1 = aStart + ((i + 1) / segs) * (aEnd - aStart);
+        const p0 = [cx, y, cz];
+        const p1 = [cx + Math.cos(a0) * r, y, cz + Math.sin(a0) * r];
+        const p2 = [cx + Math.cos(a1) * r, y, cz + Math.sin(a1) * r];
+        if (ny > 0) this.tri(p0, p2, p1, [0.5, 0.5], [1, 0], [0, 1], [0, 1, 0], ao);
+        else this.tri(p0, p1, p2, [0.5, 0.5], [0, 1], [1, 0], [0, -1, 0], ao);
+      }
+    }
+
+    build() {
+      if (this.idx.length === 0) return;
+      const vboPos = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, vboPos);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(this.pos), gl.STATIC_DRAW);
+
+      const vboNorm = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, vboNorm);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(this.norm), gl.STATIC_DRAW);
+
+      const vboUV = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, vboUV);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(this.uv), gl.STATIC_DRAW);
+
+      const vboAO = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, vboAO);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(this.ao), gl.STATIC_DRAW);
+
+      const ibo = gl.createBuffer();
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(this.idx), gl.STATIC_DRAW);
+
+      // Compute centroid for transparent depth sorting
+      let cx = 0, cy = 0, cz = 0;
+      const nVerts = this.pos.length / 3;
+      for (let i = 0; i < nVerts; i++) {
+        cx += this.pos[i * 3]; cy += this.pos[i * 3 + 1]; cz += this.pos[i * 3 + 2];
+      }
+      sceneMeshes.push({
+        ...this.opts,
+        vboPos, vboNorm, vboUV, vboAO, ibo,
+        count: this.idx.length,
+        center: [cx / nVerts, cy / nVerts, cz / nVerts],
+        tex: getTexture(this.opts.tex)
+      });
+    }
+  }
+
+  function addPickBox(id, label, tab, secId, min, max) {
+    pickBoxes.push({ id, label, tab, secId, min, max });
+  }
+
+  function getHardware() {
+    const cfg = getConfig();
+    return HARDWARE_OPTIONS.find(h => h.id === cfg.hardware) || HARDWARE_OPTIONS[0];
+  }
+
+  // Helper: Draw gable wall (z=0 back or z=L front) matching sloped roof
+  function buildGableWall(mb, z, W, H, kneeH, sx, normalZ, holeRect = null) {
+    const scale = 0.85;
+    const addRect = (x0, y0, x1, y1) => {
+      if (x1 <= x0 + 0.002 || y1 <= y0 + 0.002) return;
+      const ao0 = y0 < 0.05 ? 0.68 : 0.96;
+      const ao1 = y1 < 0.05 ? 0.68 : 0.98;
+      if (normalZ > 0) {
+        mb.quad([x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z], x0 * scale, y0 * scale, x1 * scale, y1 * scale, [0, 0, 1], [ao0, ao0, ao1, ao1]);
+      } else {
+        mb.quad([x1, y0, z], [x0, y0, z], [x0, y1, z], [x1, y1, z], x1 * scale, y0 * scale, x0 * scale, y1 * scale, [0, 0, -1], [ao0, ao0, ao1, ao1]);
+      }
+    };
+    if (holeRect) {
+      const [hx0, hy0, hx1, hy1] = holeRect;
+      addRect(0, 0, hx0, H);
+      addRect(hx0, 0, hx1, hy0);
+      addRect(hx0, hy1, hx1, H);
+      addRect(hx1, 0, sx, H);
+    } else {
+      addRect(0, 0, sx, H);
+    }
+    // Right sloped section [sx..W]
+    if (normalZ > 0) {
+      mb.quad([sx, 0, z], [W, 0, z], [W, kneeH, z], [sx, H, z], sx * scale, 0, W * scale, H * scale, [0, 0, 1], [0.68, 0.66, 0.88, 0.94]);
+    } else {
+      mb.quad([W, 0, z], [sx, 0, z], [sx, H, z], [W, kneeH, z], W * scale, 0, sx * scale, H * scale, [0, 0, -1], [0.66, 0.68, 0.94, 0.88]);
+    }
+  }
+
+  // =========================================================================
+  // 6. FULL PARAMETRIC BATHROOM SCENE BUILDER
+  // =========================================================================
+  function rebuildScene() {
+    disposeScene();
+    const cfg = getConfig();
+    const hw = getHardware();
+    const { W, L, H, kneeH } = dims;
+    const sx = slopeStartX(dims);
+    const isClassic = viewMode === 'before';
+    const tileScale = cfg.floor === 'classic_grey' ? 0.95 : cfg.floor === 'terrazzo' ? 0.82 : 0.78;
+    const wallTileScale = cfg.wall === 'classic_tile' ? 1.05 : 0.82;
+    const ledOn = cfg.ledAccents;
+    const ledWarm = cfg.mood === 'day' ? [0.98, 0.94, 0.86] : [1.0, 0.78, 0.48];
+    const ledStr = ledOn ? (cfg.mood === 'spa' ? 1.35 : cfg.mood === 'evening' ? 1.2 : 0.85) : 0;
+
+    // -----------------------------------------------------------------------
+    // A. ROOM SHELL (Floor, Walls, Sloped Roof, Ceiling, Base thickness)
+    // -----------------------------------------------------------------------
+    const floorMB = new MeshBuilder({ tex: cfg.floor, rough: cfg.floor.includes('concrete') ? 0.58 : 0.36, pickId: 'floor' });
+    floorMB.quad([0, 0, L], [W, 0, L], [W, 0, 0], [0, 0, 0], 0, 0, W * tileScale, L * tileScale, [0, 1, 0], [0.76, 0.76, 0.76, 0.76]);
+    // Outer slab bottom
+    floorMB.quad([0, -0.08, 0], [W, -0.08, 0], [W, -0.08, L], [0, -0.08, L], 0, 0, 1, 1, [0, -1, 0], [0.5, 0.5, 0.5, 0.5]);
+    // Thin side rim around floor slab
+    const slabEdge = new MeshBuilder({ color: [0.35, 0.35, 0.36], rough: 0.75 });
+    slabEdge.box(0, -0.08, 0, W, 0, 0.001, 1, 0.6, 0.6);
+    slabEdge.box(0, -0.08, L - 0.001, W, 0, L, 1, 0.6, 0.6);
+    slabEdge.box(0, -0.08, 0, 0.001, 0, L, 1, 0.6, 0.6);
+    slabEdge.box(W - 0.001, -0.08, 0, W, 0, L, 1, 0.6, 0.6);
+    floorMB.build();
+    slabEdge.build();
+
+    // Left wall (x = 0, facing +X)
+    const leftWall = new MeshBuilder({ tex: cfg.wall, rough: cfg.wall === 'sage_plaster' ? 0.72 : 0.38, wallTag: 'left', pickId: 'walls' });
+    leftWall.quad([0, 0, L], [0, 0, 0], [0, H, 0], [0, H, L], 0, 0, L * wallTileScale, H * wallTileScale, [1, 0, 0], [0.68, 0.68, 0.94, 0.94]);
+    leftWall.build();
+
+    // Right knee wall (x = W, facing -X)
+    const rightWall = new MeshBuilder({ tex: cfg.wall, rough: cfg.wall === 'sage_plaster' ? 0.72 : 0.38, wallTag: 'right', pickId: 'walls' });
+    rightWall.quad([W, 0, 0], [W, 0, L], [W, kneeH, L], [W, kneeH, 0], 0, 0, L * wallTileScale, kneeH * wallTileScale, [-1, 0, 0], [0.66, 0.66, 0.88, 0.88]);
+    rightWall.build();
+
+    // Back wall (z = 0) with window recess hole
+    const winX0 = 0.56, winX1 = Math.min(1.42, sx - 0.30);
+    const winY0 = 0.86, winY1 = Math.min(2.02, H - 0.25);
+    const backWall = new MeshBuilder({ tex: cfg.wall, rough: cfg.wall === 'sage_plaster' ? 0.72 : 0.38, wallTag: 'back', pickId: 'walls' });
+    buildGableWall(backWall, 0, W, H, kneeH, sx, 1, [winX0, winY0, winX1, winY1]);
+    backWall.build();
+
+    // Front wall (z = L) with door cutout
+    const doorX0 = 0.50, doorX1 = Math.min(1.36, W - 1.65);
+    const doorH = Math.min(2.02, H - 0.22);
+    const frontWall = new MeshBuilder({ tex: cfg.wall, rough: cfg.wall === 'sage_plaster' ? 0.72 : 0.38, wallTag: 'front', pickId: 'walls' });
+    buildGableWall(frontWall, L, W, H, kneeH, sx, -1, [doorX0, 0, doorX1, doorH]);
+    frontWall.build();
+
+    // Sloped roof + flat ceiling
+    const ceilMB = new MeshBuilder({ tex: cfg.ceiling, rough: cfg.ceiling === 'plaster_white' ? 0.82 : 0.55, wallTag: 'ceiling', pickId: 'ceiling' });
+    const cScale = cfg.ceiling === 'oak_slats' ? 0.65 : 0.65;
+    ceilMB.quad([0, H, 0], [sx, H, 0], [sx, H, L], [0, H, L], 0, 0, sx * cScale, L * cScale, [0, -1, 0], [0.92, 0.90, 0.90, 0.92]);
+    const slopeN = V3.norm([-(H - kneeH), -(W - sx), 0]);
+    const slopeLen = Math.hypot(W - sx, H - kneeH);
+    ceilMB.quad([sx, H, 0], [W, kneeH, 0], [W, kneeH, L], [sx, H, L], 0, 0, slopeLen * cScale, L * cScale, slopeN, [0.90, 0.76, 0.76, 0.90]);
+    ceilMB.build();
+
+    // Trim strip along knee wall / slope seam
+    if (cfg.ceiling === 'wood_panels' || cfg.ceiling === 'white_wood') {
+      const trim = new MeshBuilder({ color: [0.38, 0.35, 0.31], rough: 0.6, wallTag: 'ceiling' });
+      trim.box(W - 0.03, kneeH - 0.02, 0, W, kneeH + 0.02, L, 1, 0.8, 0.8);
+      trim.box(sx - 0.02, H - 0.02, 0, sx + 0.02, H + 0.01, L, 1, 0.8, 0.8);
+      trim.build();
+    }
+
+    // -----------------------------------------------------------------------
+    // B. WINDOW, SILL & SKY BACKDROP (Back Wall z = 0)
+    // -----------------------------------------------------------------------
+    const winRec = new MeshBuilder({ color: [0.88, 0.88, 0.86], rough: 0.45, wallTag: 'back' });
+    const wDepth = -0.18;
+    winRec.quad([winX0, winY0, 0], [winX0, winY0, wDepth], [winX0, winY1, wDepth], [winX0, winY1, 0], 0, 0, 1, 1, [1, 0, 0], [0.8, 0.7, 0.7, 0.9]);
+    winRec.quad([winX1, winY0, wDepth], [winX1, winY0, 0], [winX1, winY1, 0], [winX1, winY1, wDepth], 0, 0, 1, 1, [-1, 0, 0], [0.7, 0.8, 0.9, 0.7]);
+    winRec.quad([winX0, winY1, wDepth], [winX1, winY1, wDepth], [winX1, winY1, 0], [winX0, winY1, 0], 0, 0, 1, 1, [0, -1, 0], [0.7, 0.7, 0.85, 0.85]);
+    winRec.build();
+
+    // Window frame uPVC
+    const frameCol = cfg.door === 'anthracite' ? [0.22, 0.24, 0.26] : [0.95, 0.95, 0.93];
+    const winFrame = new MeshBuilder({ color: frameCol, rough: 0.35, wallTag: 'back' });
+    const fz = -0.12, ft = 0.065;
+    winFrame.box(winX0, winY0, fz, winX1, winY0 + ft, fz + 0.07);
+    winFrame.box(winX0, winY1 - ft, fz, winX1, winY1, fz + 0.07);
+    winFrame.box(winX0, winY0, fz, winX0 + ft, winY1, fz + 0.07);
+    winFrame.box(winX1 - ft, winY0, fz, winX1, winY1, fz + 0.07);
+    // Handle
+    winFrame.box(winX1 - ft - 0.02, (winY0 + winY1) * 0.5 - 0.06, fz + 0.07, winX1 - ft, (winY0 + winY1) * 0.5 + 0.06, fz + 0.10);
+    winFrame.build();
+
+    // Window sill (marble)
+    const sill = new MeshBuilder({ tex: 'classic_grey', color: [0.92, 0.92, 0.92], rough: 0.25, wallTag: 'back' });
+    sill.box(winX0 - 0.04, winY0 - 0.03, wDepth, winX1 + 0.04, winY0, 0.08, 1, 0.75, 1);
+    sill.build();
+
+    // Outside sky glow plane
+    const skyGlow = cfg.mood === 'day' ? [0.82, 0.92, 1.0] : cfg.mood === 'spa' ? [0.16, 0.22, 0.36] : [0.06, 0.09, 0.17];
+    const sky = new MeshBuilder({ color: skyGlow, emissive: V3.mul(skyGlow, cfg.mood === 'day' ? 1.25 : 0.7), rough: 1, wallTag: 'back' });
+    sky.quad([winX0 + 0.05, winY0 + 0.05, fz - 0.02], [winX1 - 0.05, winY0 + 0.05, fz - 0.02], [winX1 - 0.05, winY1 - 0.05, fz - 0.02], [winX0 + 0.05, winY1 - 0.05, fz - 0.02], 0, 0, 1, 1, [0, 0, 1], [1, 1, 1, 1]);
+    sky.build();
+
+    // Glass pane
+    const winGlass = new MeshBuilder({ color: [0.85, 0.92, 0.98], alpha: 0.22, rough: 0.06, isGlass: true, wallTag: 'back' });
+    winGlass.quad([winX0 + ft, winY0 + ft, fz + 0.03], [winX1 - ft, winY0 + ft, fz + 0.03], [winX1 - ft, winY1 - ft, fz + 0.03], [winX0 + ft, winY1 - ft, fz + 0.03], 0, 0, 1, 1, [0, 0, 1], [1, 1, 1, 1]);
+    winGlass.build();
+
+    const isTwoTone = cfg.wall === 'elements_two_tone';
+    const isElementsBath = cfg.bathtub === 'elements_peninsula';
+
+    // Radiator under window or on left wall (Elements style)
+    if (cfg.radiator === 'towel_left_wall') {
+      const rz0 = 0.14, rz1 = 0.64, ry0 = 0.34, ry1 = Math.min(1.88, H - 0.30);
+      const radMB = new MeshBuilder({ color: [0.96, 0.96, 0.94], rough: 0.30, metal: 0.08, wallTag: 'left', pickId: 'radiator' });
+      radMB.box(0.055, ry0, rz0, 0.095, ry1, rz0 + 0.032);
+      radMB.box(0.055, ry0, rz1 - 0.032, 0.095, ry1, rz1);
+      const bars = 18;
+      for (let i = 0; i <= bars; i++) {
+        const y = ry0 + 0.04 + (i / bars) * (ry1 - ry0 - 0.08);
+        radMB.cylAxis([0.075, y, rz0 + 0.016], [0.075, y, rz1 - 0.016], 0.012, 8);
+      }
+      radMB.build();
+      const valMB = new MeshBuilder({ color: hw.color, metal: hw.metal, rough: hw.rough, wallTag: 'left', pickId: 'radiator' });
+      valMB.cylAxis([0, ry0 + 0.02, rz0 + 0.08], [0.075, ry0 + 0.02, rz0 + 0.08], 0.013, 8);
+      valMB.cylAxis([0, ry0 + 0.02, rz1 - 0.08], [0.075, ry0 + 0.02, rz1 - 0.08], 0.013, 8);
+      valMB.build();
+      addPickBox('radiator', 'Handtuchheizkörper', 'fixtures', 'sec-radiator', [0, 0.30, 0.12], [0.14, 1.92, 0.66]);
+    } else if (cfg.radiator !== 'none') {
+      const rx0 = winX0 + 0.04, rx1 = winX1 - 0.04;
+      const radCol = cfg.radiator === 'towel_ladder' ? hw.color : [0.95, 0.95, 0.92];
+      const radMB = new MeshBuilder({
+        color: radCol,
+        rough: cfg.radiator === 'towel_ladder' ? hw.rough : 0.35,
+        metal: cfg.radiator === 'towel_ladder' ? hw.metal : 0.1,
+        wallTag: 'back',
+        pickId: 'radiator'
+      });
+      if (cfg.radiator === 'classic_panel') {
+        radMB.box(rx0, 0.16, 0.04, rx1, 0.74, 0.13, 1, 0.72, 0.95);
+        for (let x = rx0 + 0.04; x < rx1 - 0.02; x += 0.045) {
+          radMB.box(x, 0.18, 0.13, x + 0.022, 0.72, 0.145, 1, 0.8, 0.95);
+        }
+      } else {
+        // Modern vertical towel ladder placed under window
+        const lx0 = rx0, lx1 = rx1;
+        radMB.box(lx0, 0.18, 0.07, lx0 + 0.032, 0.76, 0.105);
+        radMB.box(lx1 - 0.032, 0.18, 0.07, lx1, 0.76, 0.105);
+        for (let y = 0.22; y <= 0.74; y += 0.085) {
+          radMB.cylAxis([lx0 + 0.016, y, 0.088], [lx1 - 0.016, y, 0.088], 0.012, 10);
+        }
+      }
+      radMB.build();
+      addPickBox('radiator', 'Heizkörper', 'fixtures', 'sec-radiator', [rx0, 0.14, 0], [rx1, 0.78, 0.18]);
+    }
+
+    // -----------------------------------------------------------------------
+    // C. LEFT WALL VORWAND, WASHBASIN & MIRROR
+    // -----------------------------------------------------------------------
+    const vwDepth = 0.16, vwH = isTwoTone ? 1.18 : 1.15;
+    const vwZ0 = (isTwoTone || cfg.radiator === 'towel_left_wall') ? 0.72 : 0.0;
+    const vwMB = new MeshBuilder({ tex: isTwoTone ? 'taupe_stone' : cfg.wall, rough: isTwoTone ? 0.52 : 0.38, wallTag: 'left', pickId: 'walls' });
+    vwMB.box(0, 0, vwZ0, vwDepth, vwH, L, isTwoTone ? 0.72 : wallTileScale, 0.72, 0.96);
+    vwMB.build();
+
+    // Classic dark marble border strip on Vorwand
+    if (isClassic) {
+      const border = new MeshBuilder({ tex: 'dark_marble', rough: 0.22, wallTag: 'left' });
+      border.box(vwDepth + 0.002, vwH - 0.12, 0.0, vwDepth + 0.008, vwH, L, 1.0, 0.9, 1);
+      border.box(0, vwH + 0.001, 0.0, vwDepth + 0.012, vwH + 0.024, L, 1.0, 0.9, 1);
+      border.build();
+    } else if (ledOn) {
+      // Subtle indirect LED strip along Vorwand shelf edge
+      const vwLed = new MeshBuilder({ color: ledWarm, emissive: V3.mul(ledWarm, ledStr * 0.95), rough: 0.2, wallTag: 'left' });
+      vwLed.box(vwDepth - 0.01, vwH + 0.001, Math.max(vwZ0 + 0.06, 0.22), vwDepth + 0.008, vwH + 0.016, L - 0.22);
+      vwLed.build();
+    }
+
+    const metalMB = new MeshBuilder({ color: hw.color, metal: hw.metal, rough: hw.rough, pickId: 'hardware' });
+    const cerMB = new MeshBuilder({ color: [0.97, 0.97, 0.95], rough: 0.14, metal: 0.04, pickId: 'vanity' });
+    const vanTex = cfg.vanityFinish;
+    const vanMB = new MeshBuilder({ tex: vanTex, rough: vanTex === 'white_matte' ? 0.32 : 0.48, pickId: 'vanity' });
+
+    const zMid = Math.min(L * 0.44, 1.62);
+    const zB1 = zMid - 0.46, zB2 = zMid + 0.46;
+
+    if (cfg.vanity === 'classic_double') {
+      // Two wall-hung rounded ceramic basins with half-pedestals
+      for (const zb of [zB1, zB2]) {
+        cerMB.ovalBowl(vwDepth + 0.24, 0.72, zb, 0.24, 0.30, 0.13, 0.045, 22, 0.78);
+        cerMB.cylinder(vwDepth + 0.18, 0.50, zb, 0.13, 0.08, 0.23, 16, false, true, 0.68);
+        // Drain & faucet
+        metalMB.cylinder(vwDepth + 0.22, 0.771, zb, 0.03, 0.03, 0.006, 12);
+        metalMB.cylinder(vwDepth + 0.06, 0.85, zb, 0.022, 0.026, 0.11, 12);
+        metalMB.box(vwDepth + 0.05, 0.92, zb - 0.014, vwDepth + 0.17, 0.95, zb + 0.014);
+        metalMB.box(vwDepth + 0.05, 0.96, zb - 0.012, vwDepth + 0.10, 0.98, zb + 0.012);
+      }
+      // 3-gang vertical outlet plate between basins
+      const outMB = new MeshBuilder({ color: [0.92, 0.91, 0.87], rough: 0.4, wallTag: 'left' });
+      outMB.box(vwDepth, 0.84, zMid - 0.045, vwDepth + 0.016, 1.04, zMid + 0.045);
+      outMB.build();
+      addPickBox('vanity', 'Doppelwaschtisch', 'fixtures', 'sec-vanity', [vwDepth, 0.48, zB1 - 0.35], [vwDepth + 0.52, 1.0, zB2 + 0.35]);
+    } else if (cfg.vanity === 'double_bowl' || cfg.vanity === 'double_int') {
+      const vx0 = vwDepth, vx1 = vwDepth + 0.50;
+      const vz0 = zB1 - 0.40, vz1 = zB2 + 0.40;
+      // Floating vanity cabinet
+      vanMB.box(vx0, 0.38, vz0, vx1, 0.80, vz1, 0.9, 0.65, 0.98);
+      // Drawer gap shadow lines & handles
+      const gapMB = new MeshBuilder({ color: [0.14, 0.14, 0.15], rough: 0.7 });
+      gapMB.box(vx1 - 0.002, 0.585, vz0 + 0.01, vx1 + 0.006, 0.595, vz1 - 0.01);
+      gapMB.box(vx1 - 0.002, 0.39, zMid - 0.005, vx1 + 0.006, 0.79, zMid + 0.005);
+      gapMB.build();
+      // Countertop slab
+      const topMB = new MeshBuilder({
+        tex: (isTwoTone && cfg.vanityFinish === 'oak_nat') ? 'oak_nat' : null,
+        color: (isTwoTone && cfg.vanityFinish === 'oak_nat') ? [1, 1, 1] : (cfg.vanityFinish === 'anthracite_matte' ? [0.22, 0.23, 0.25] : [0.96, 0.95, 0.93]),
+        rough: isTwoTone ? 0.42 : 0.18
+      });
+      topMB.box(vx0, 0.80, vz0 - 0.01, vx1 + 0.02, 0.835, vz1 + 0.01);
+      topMB.build();
+
+      const roundBowls = activePreset === 'elements_plan' || isTwoTone;
+      for (const zb of [zB1, zB2]) {
+        if (cfg.vanity === 'double_bowl') {
+          cerMB.ovalBowl(vx0 + 0.27, 0.835, zb, roundBowls ? 0.21 : 0.17, roundBowls ? 0.21 : 0.24, 0.13, 0.022, 26, 0.84);
+          metalMB.cylinder(vx0 + 0.07, 0.835, zb, 0.02, 0.024, 0.23, 12);
+          metalMB.cylAxis([vx0 + 0.07, 1.04, zb], [vx0 + 0.21, 1.01, zb], 0.013, 10);
+        } else {
+          // Recessed integrated basin
+          cerMB.box(vx0 + 0.10, 0.836, zb - 0.27, vx0 + 0.42, 0.85, zb + 0.27);
+          const bowlDark = new MeshBuilder({ color: [0.85, 0.86, 0.88], rough: 0.22 });
+          bowlDark.quad([vx0 + 0.14, 0.852, zb - 0.22], [vx0 + 0.38, 0.852, zb - 0.22], [vx0 + 0.38, 0.852, zb + 0.22], [vx0 + 0.14, 0.852, zb + 0.22], 0, 0, 1, 1, [0, 1, 0], [0.76, 0.76, 0.76, 0.76]);
+          bowlDark.build();
+          metalMB.cylinder(vx0 + 0.06, 0.85, zb, 0.02, 0.022, 0.13, 12);
+          metalMB.cylAxis([vx0 + 0.06, 0.96, zb], [vx0 + 0.17, 0.94, zb], 0.012, 10);
+        }
+        metalMB.box(vx1, 0.69, zb - 0.09, vx1 + 0.022, 0.708, zb + 0.09);
+        metalMB.box(vx1, 0.48, zb - 0.09, vx1 + 0.022, 0.498, zb + 0.09);
+      }
+      if (ledOn) {
+        const uLed = new MeshBuilder({ color: ledWarm, emissive: V3.mul(ledWarm, ledStr * 1.15), rough: 0.2 });
+        uLed.box(vx0 + 0.08, 0.365, vz0 + 0.08, vx1 - 0.06, 0.38, vz1 - 0.08);
+        uLed.build();
+      }
+      addPickBox('vanity', 'Waschtisch-Unterschrank', 'fixtures', 'sec-vanity', [vx0, 0.36, vz0], [vx1 + 0.05, 1.05, vz1]);
+    } else {
+      // Single XL vanity + Tall linen cabinet
+      const vx0 = vwDepth, vx1 = vwDepth + 0.50;
+      const vz0 = zB1 - 0.25, vz1 = zB1 + 0.75;
+      vanMB.box(vx0, 0.38, vz0, vx1, 0.80, vz1, 0.9, 0.66, 0.98);
+      const topMB = new MeshBuilder({ color: [0.96, 0.95, 0.93], rough: 0.18 });
+      topMB.box(vx0, 0.80, vz0 - 0.01, vx1 + 0.02, 0.835, vz1 + 0.01);
+      topMB.build();
+      cerMB.ovalBowl(vx0 + 0.27, 0.835, (vz0 + vz1) * 0.5, 0.18, 0.28, 0.13, 0.022, 24, 0.85);
+      metalMB.cylinder(vx0 + 0.07, 0.835, (vz0 + vz1) * 0.5, 0.02, 0.024, 0.23, 12);
+      metalMB.cylAxis([vx0 + 0.07, 1.04, (vz0 + vz1) * 0.5], [vx0 + 0.21, 1.01, (vz0 + vz1) * 0.5], 0.013, 10);
+      // Tall cabinet
+      const tz0 = vz1 + 0.22, tz1 = Math.min(L - 0.25, tz0 + 0.42);
+      vanMB.box(0.0, 0.24, tz0, 0.38, 1.98, tz1, 0.8, 0.70, 0.98);
+      metalMB.box(0.38, 1.02, tz0 + 0.04, 0.405, 1.18, tz0 + 0.06);
+      if (ledOn) {
+        const uLed = new MeshBuilder({ color: ledWarm, emissive: V3.mul(ledWarm, ledStr * 1.1), rough: 0.2 });
+        uLed.box(vx0 + 0.08, 0.365, vz0 + 0.08, vx1 - 0.06, 0.38, vz1 - 0.08);
+        uLed.build();
+      }
+      addPickBox('vanity', 'Single XL & Hochschrank', 'fixtures', 'sec-vanity', [vx0, 0.24, vz0], [vx1 + 0.05, 1.98, tz1]);
+    }
+
+    // Mirror / Spiegelschrank
+    const mz0 = zB1 - 0.50, mz1 = zB2 + 0.50;
+    const mirrorGlass = new MeshBuilder({ color: [0.96, 0.98, 1.0], isMirror: true, wallTag: 'left', pickId: 'mirror' });
+    const mirrorGlow = new MeshBuilder({ color: ledWarm, emissive: V3.mul(ledWarm, cfg.mood === 'day' ? 1.05 : 1.55), rough: 0.2, wallTag: 'left' });
+
+    if (cfg.mirror === 'classic_cab') {
+      const cabMB = new MeshBuilder({ color: [0.94, 0.93, 0.90], rough: 0.42, wallTag: 'left', pickId: 'mirror' });
+      const louvMB = new MeshBuilder({ tex: 'louver_white', rough: 0.52, wallTag: 'left', pickId: 'mirror' });
+      // Top spotlight valance
+      cabMB.box(0, 1.96, mz0, 0.24, 2.08, mz1);
+      // Left & right louvered side cabinets
+      cabMB.box(0, 1.32, mz0, 0.16, 1.96, mz0 + 0.34);
+      louvMB.quad([0.162, 1.32, mz0 + 0.34], [0.162, 1.32, mz0], [0.162, 1.96, mz0], [0.162, 1.96, mz0 + 0.34], 0, 0, 1, 1, [1, 0, 0], [0.9, 0.9, 1, 1]);
+      cabMB.box(0, 1.32, mz1 - 0.34, 0.16, 1.96, mz1);
+      louvMB.quad([0.162, 1.32, mz1], [0.162, 1.32, mz1 - 0.34], [0.162, 1.96, mz1 - 0.34], [0.162, 1.96, mz1], 0, 0, 1, 1, [1, 0, 0], [0.9, 0.9, 1, 1]);
+      // Central mirror
+      mirrorGlass.quad([0.04, 1.32, mz1 - 0.34], [0.04, 1.32, mz0 + 0.34], [0.04, 1.96, mz0 + 0.34], [0.04, 1.96, mz1 - 0.34], 0, 0, 1, 1, [1, 0, 0], [1, 1, 1, 1]);
+      // 4 valance spotlights
+      for (let i = 0; i < 4; i++) {
+        const lz = mz0 + 0.42 + i * ((mz1 - mz0 - 0.84) / 3);
+        mirrorGlow.cylinder(0.14, 1.955, lz, 0.035, 0.035, 0.008, 12);
+      }
+      cabMB.build(); louvMB.build();
+    } else if (cfg.mirror === 'led_wide') {
+      const mY0 = isTwoTone ? 1.30 : 1.24, mY1 = isTwoTone ? 2.04 : 1.96;
+      const frameless = activePreset === 'elements_plan' || (!ledOn && isTwoTone);
+      if (frameless) {
+        const rim = new MeshBuilder({ color: [0.82, 0.84, 0.86], metal: 0.75, rough: 0.28, wallTag: 'left', pickId: 'mirror' });
+        rim.box(0, mY0, mz0 + 0.08, 0.025, mY1, mz1 - 0.08);
+        rim.build();
+        mirrorGlass.quad([0.030, mY0 + 0.006, mz1 - 0.086], [0.030, mY0 + 0.006, mz0 + 0.086], [0.030, mY1 - 0.006, mz0 + 0.086], [0.030, mY1 - 0.006, mz1 - 0.086], 0, 0, 1, 1, [1, 0, 0], [1, 1, 1, 1]);
+      } else {
+        const frame = new MeshBuilder({ color: [0.14, 0.14, 0.16], rough: 0.45, wallTag: 'left', pickId: 'mirror' });
+        frame.box(0, mY0, mz0 + 0.04, 0.04, mY1, mz1 - 0.04);
+        mirrorGlass.quad([0.044, mY0 + 0.02, mz1 - 0.06], [0.044, mY0 + 0.02, mz0 + 0.06], [0.044, mY1 - 0.02, mz0 + 0.06], [0.044, mY1 - 0.02, mz1 - 0.06], 0, 0, 1, 1, [1, 0, 0], [1, 1, 1, 1]);
+        // Backlit LED halo
+        mirrorGlow.box(0.002, mY0 - 0.025, mz0 + 0.015, 0.022, mY1 + 0.025, mz1 - 0.015);
+        frame.build();
+      }
+    } else if (cfg.mirror === 'round_led') {
+      const rim = new MeshBuilder({ color: hw.color, metal: hw.metal, rough: hw.rough, wallTag: 'left', pickId: 'mirror' });
+      const segs = 32, rad = 0.36, cy = 1.58;
+      for (const zb of [zB1, zB2]) {
+        for (let i = 0; i < segs; i++) {
+          const a0 = (i / segs) * Math.PI * 2;
+          const a1 = ((i + 1) / segs) * Math.PI * 2;
+          const p1 = [0.042, cy + Math.sin(a0) * rad, zb + Math.cos(a0) * rad];
+          const p2 = [0.042, cy + Math.sin(a1) * rad, zb + Math.cos(a1) * rad];
+          mirrorGlass.tri([0.042, cy, zb], p2, p1, [0.5, 0.5], [Math.cos(a1)*0.5+0.5, Math.sin(a1)*0.5+0.5], [Math.cos(a0)*0.5+0.5, Math.sin(a0)*0.5+0.5], [1, 0, 0], 1);
+          rim.cylAxis([0.038, p1[1], p1[2]], [0.038, p2[1], p2[2]], 0.014, 6);
+          const g1 = [0.014, cy + Math.sin(a0) * (rad + 0.024), zb + Math.cos(a0) * (rad + 0.024)];
+          const g2 = [0.014, cy + Math.sin(a1) * (rad + 0.024), zb + Math.cos(a1) * (rad + 0.024)];
+          mirrorGlow.cylAxis(g1, g2, 0.012, 6);
+        }
+      }
+      rim.build();
+    } else {
+      // Modern slim mirror cabinet with LED bar
+      const cab = new MeshBuilder({ color: [0.95, 0.94, 0.92], rough: 0.32, wallTag: 'left', pickId: 'mirror' });
+      cab.box(0, 1.28, mz0 + 0.05, 0.14, 1.98, mz1 - 0.05);
+      mirrorGlass.quad([0.144, 1.29, mz1 - 0.06], [0.144, 1.29, mz0 + 0.06], [0.144, 1.97, mz0 + 0.06], [0.144, 1.97, mz1 - 0.06], 0, 0, 1, 1, [1, 0, 0], [1, 1, 1, 1]);
+      mirrorGlow.box(0.08, 1.98, mz0 + 0.12, 0.16, 2.005, mz1 - 0.12);
+      mirrorGlow.box(0.05, 1.258, mz0 + 0.12, 0.12, 1.278, mz1 - 0.12);
+      cab.build();
+    }
+    mirrorGlass.build();
+    mirrorGlow.build();
+    addPickBox('mirror', 'Spiegel / Spiegelschrank', 'fixtures', 'sec-mirror', [0, 1.22, mz0], [0.24, 2.08, mz1]);
+
+    // -----------------------------------------------------------------------
+    // D. SHOWER (Back-Right Area next to Window)
+    // -----------------------------------------------------------------------
+    const shX0 = isElementsBath ? Math.max(winX1 + 0.34, W - 1.75) : Math.max(winX1 + 0.28, 1.70);
+    const shX1 = isElementsBath ? W : Math.min(W - 0.80, shX0 + 0.96);
+    const shZ1 = isElementsBath ? 1.05 : 0.96;
+    const partX = shX1;
+
+    if (isTwoTone) {
+      // Taupe-Greige accent panel behind Walk-In shower on back wall & knee wall
+      const shAccent = new MeshBuilder({ tex: 'taupe_stone', rough: 0.52, wallTag: 'back', pickId: 'walls' });
+      const topLeft = Math.min(roofYAt(shX0), H);
+      shAccent.quad([shX0, 0, 0.005], [sx, 0, 0.005], [sx, H, 0.005], [shX0, topLeft, 0.005], shX0 * 0.72, 0, sx * 0.72, H * 0.72, [0, 0, 1], [0.72, 0.72, 0.96, 0.96]);
+      shAccent.quad([sx, 0, 0.005], [W, 0, 0.005], [W, kneeH, 0.005], [sx, H, 0.005], sx * 0.72, 0, W * 0.72, H * 0.72, [0, 0, 1], [0.72, 0.70, 0.88, 0.96]);
+      shAccent.build();
+      if (isElementsBath) {
+        const shKnee = new MeshBuilder({ tex: 'taupe_stone', rough: 0.52, wallTag: 'right', pickId: 'walls' });
+        shKnee.quad([W - 0.005, 0, 0], [W - 0.005, 0, shZ1], [W - 0.005, kneeH, shZ1], [W - 0.005, kneeH, 0], 0, 0, shZ1 * 0.72, kneeH * 0.72, [-1, 0, 0], [0.70, 0.70, 0.90, 0.90]);
+        shKnee.build();
+      }
+    }
+
+    if (isElementsBath) {
+      // Floor-level Walk-In shower in back-right corner behind taupe half-wall
+      const shFloor = new MeshBuilder({ tex: isTwoTone ? 'taupe_stone' : cfg.floor, rough: 0.55, pickId: 'shower' });
+      shFloor.quad([shX0, 0.004, shZ1], [W, 0.004, shZ1], [W, 0.004, 0], [shX0, 0.004, 0], 0, 0, (W - shX0) * 0.72, shZ1 * 0.72, [0, 1, 0], [0.84, 0.84, 0.84, 0.84]);
+      shFloor.build();
+      const drain = new MeshBuilder({ color: hw.color, metal: hw.metal, rough: hw.rough, pickId: 'shower' });
+      drain.box(shX0 + 0.20, 0.006, 0.06, W - 0.14, 0.012, 0.12);
+      drain.build();
+
+      // Frameless clear glass screen on left side x = shX0, z = 0..shZ1
+      const gls = new MeshBuilder({ color: [0.86, 0.94, 0.98], alpha: 0.24, rough: 0.05, isGlass: true, pickId: 'shower' });
+      gls.quad([shX0, 0.01, 0], [shX0, 0.01, shZ1], [shX0, 2.06, shZ1], [shX0, 2.06, 0], 0, 0, 1, 1, [-1, 0, 0], [1, 1, 1, 1]);
+      gls.build();
+
+      const clampMB = new MeshBuilder({ color: hw.color, metal: hw.metal, rough: hw.rough, pickId: 'shower' });
+      // Wall clamps & horizontal top stabilizer bar to right/back wall
+      clampMB.box(shX0 - 0.018, 0.28, 0.0, shX0 + 0.018, 0.34, 0.05);
+      clampMB.box(shX0 - 0.018, 1.72, 0.0, shX0 + 0.018, 1.78, 0.05);
+      clampMB.box(shX0 - 0.014, 2.05, 0.0, shX0 + 0.014, 2.08, shZ1);
+      clampMB.cylAxis([shX0, 2.065, shZ1 - 0.04], [shX0 + 0.52, 2.065, 0.0], 0.011, 10);
+      clampMB.build();
+
+      // Chrome rain shower + slide bar + round mixer on back wall z = 0
+      const shMidX = shX0 + (W - shX0) * 0.42;
+      metalMB.cylinder(shMidX, 0.98, 0.03, 0.06, 0.06, 0.035, 16);
+      metalMB.cylAxis([shMidX, 0.95, 0.05], [shMidX, 2.02, 0.05], 0.012, 10);
+      metalMB.cylAxis([shMidX, 2.02, 0.05], [shMidX, 2.02, 0.38], 0.012, 10);
+      metalMB.cylinder(shMidX, 1.99, 0.38, 0.14, 0.14, 0.018, 22);
+      metalMB.cylAxis([shMidX + 0.16, 1.24, 0.05], [shMidX + 0.16, 1.42, 0.12], 0.014, 10);
+
+      if (cfg.showerNiche) {
+        const nBack = new MeshBuilder({ color: [0.22, 0.23, 0.25], rough: 0.45, pickId: 'shower' });
+        nBack.box(shMidX - 0.22, 1.05, 0.006, shMidX + 0.22, 1.36, 0.042);
+        nBack.build();
+        const nGlow = new MeshBuilder({ color: ledWarm, emissive: V3.mul(ledWarm, 1.6), rough: 0.2 });
+        nGlow.box(shMidX - 0.20, 1.345, 0.010, shMidX + 0.20, 1.36, 0.044);
+        nGlow.build();
+      }
+      addPickBox('shower', 'Walk-In Dusche', 'fixtures', 'sec-shower', [shX0 - 0.03, 0, 0], [W, 2.1, shZ1]);
+    } else {
+      // Partition wall on right of shower rising up to meet sloped roof
+      const partRoofY = roofYAt(partX);
+      const partMB = new MeshBuilder({ tex: isTwoTone ? 'taupe_stone' : cfg.wall, rough: 0.38, pickId: 'shower' });
+      partMB.box(partX, 0, 0, partX + 0.12, Math.min(partRoofY, 2.15), shZ1, wallTileScale, 0.72, 0.96);
+      partMB.build();
+
+      if (cfg.shower === 'quarter') {
+        // Classic Ist-Zustand raised quarter-circle pedestal + white-framed curved glass
+        const shR = shX1 - shX0;
+        const ped = new MeshBuilder({ tex: cfg.wall, rough: 0.38, pickId: 'shower' });
+        ped.arcWall(shX1, 0, shR, 0, 0.15, Math.PI * 0.5, Math.PI, 20, 0.74, 0.04);
+        ped.build();
+        cerMB.arcCap(shX1, 0, shR - 0.02, 0.155, Math.PI * 0.5, Math.PI, 20, 1, 0.94);
+
+        const whiteFrame = new MeshBuilder({ color: [0.95, 0.95, 0.93], rough: 0.3, pickId: 'shower' });
+        whiteFrame.box(shX0 - 0.015, 0.15, 0, shX0 + 0.03, 2.08, 0.045);
+        whiteFrame.box(shX1 - 0.045, 0.15, shR - 0.03, shX1, 2.08, shR + 0.015);
+        whiteFrame.arcWall(shX1, 0, shR - 0.01, 0.15, 0.21, Math.PI * 0.5, Math.PI, 20, 0.9, 0.035);
+        whiteFrame.arcWall(shX1, 0, shR - 0.01, 2.02, 2.08, Math.PI * 0.5, Math.PI, 20, 0.96, 0.035);
+        whiteFrame.build();
+
+        const gls = new MeshBuilder({ color: [0.88, 0.94, 0.96], alpha: 0.32, rough: 0.08, isGlass: true, pickId: 'shower' });
+        gls.arcWall(shX1, 0, shR - 0.02, 0.21, 2.02, Math.PI * 0.5, Math.PI, 20, 1, 0);
+        gls.build();
+      } else {
+        // Modern floor-level Walk-In Shower with linear drain + glass screen
+        const drain = new MeshBuilder({ color: [0.62, 0.65, 0.68], metal: 0.85, rough: 0.26, pickId: 'shower' });
+        drain.box(shX0 + 0.10, 0.004, 0.06, shX1 - 0.06, 0.010, 0.12);
+        drain.build();
+
+        const trayTint = new MeshBuilder({ tex: isTwoTone ? 'taupe_stone' : cfg.floor, color: [0.92, 0.92, 0.91], rough: 0.55, pickId: 'shower' });
+        trayTint.quad([shX0, 0.003, shZ1], [shX1, 0.003, shZ1], [shX1, 0.003, 0], [shX0, 0.003, 0], 0, 0, 1, 1, [0, 1, 0], [0.82, 0.82, 0.82, 0.82]);
+        trayTint.build();
+
+        const isSmoked = cfg.shower === 'walkin_smoked';
+        const isLoft = cfg.shower === 'walkin_loft';
+        const glassColor = isSmoked ? [0.22, 0.25, 0.29] : [0.86, 0.94, 0.98];
+        const glassAlpha = isSmoked ? 0.52 : 0.24;
+
+        const gls = new MeshBuilder({ color: glassColor, alpha: glassAlpha, rough: 0.05, isGlass: true, pickId: 'shower' });
+        gls.quad([shX0 + 0.02, 0.01, shZ1], [shX1, 0.01, shZ1], [shX1, 2.06, shZ1], [shX0 + 0.02, 2.06, shZ1], 0, 0, 1, 1, [0, 0, 1], [1, 1, 1, 1]);
+        const prof = new MeshBuilder({ color: isLoft ? [0.12, 0.12, 0.13] : hw.color, metal: isLoft ? 0.5 : hw.metal, rough: isLoft ? 0.42 : hw.rough, pickId: 'shower' });
+        prof.box(shX1 - 0.03, 0.0, shZ1 - 0.018, shX1, 2.07, shZ1 + 0.018);
+        prof.box(shX0 + 0.01, 2.05, shZ1 - 0.014, shX1, 2.075, shZ1 + 0.014);
+        prof.cylAxis([shX0 + 0.18, 2.06, shZ1], [shX0 + 0.18, 2.06, 0], 0.012, 10);
+        if (isLoft) {
+          prof.box(shX0 + 0.01, 0.0, shZ1 - 0.016, shX0 + 0.036, 2.07, shZ1 + 0.016);
+          prof.box(shX0 + 0.01, 0.0, shZ1 - 0.016, shX1, 0.028, shZ1 + 0.016);
+          for (let y = 0.65; y < 1.9; y += 0.62) {
+            prof.box(shX0 + 0.01, y, shZ1 - 0.012, shX1, y + 0.022, shZ1 + 0.012);
+          }
+          const xm = (shX0 + shX1) * 0.5;
+          prof.box(xm - 0.011, 0.0, shZ1 - 0.012, xm + 0.011, 2.07, shZ1 + 0.012);
+        }
+        prof.build();
+        gls.build();
+      }
+
+      const shMidX = (shX0 + shX1) * 0.5 + 0.05;
+      metalMB.cylinder(shMidX, 0.96, 0.04, 0.045, 0.045, 0.04, 14);
+      metalMB.cylAxis([shMidX, 0.95, 0.05], [shMidX, 2.02, 0.05], 0.012, 10);
+      if (cfg.shower !== 'quarter') {
+        metalMB.cylAxis([shMidX, 2.02, 0.05], [shMidX, 2.02, 0.36], 0.012, 10);
+        metalMB.cylinder(shMidX, 1.99, 0.36, 0.13, 0.13, 0.018, 22);
+      }
+      metalMB.cylAxis([shMidX + 0.12, 1.25, 0.06], [shMidX + 0.12, 1.40, 0.14], 0.014, 10);
+
+      if (cfg.showerNiche) {
+        const nBack = new MeshBuilder({ color: [0.22, 0.23, 0.25], rough: 0.45, pickId: 'shower' });
+        nBack.box(shMidX - 0.22, 1.05, 0.006, shMidX + 0.22, 1.36, 0.042);
+        nBack.build();
+        const nGlow = new MeshBuilder({ color: ledWarm, emissive: V3.mul(ledWarm, 1.6), rough: 0.2 });
+        nGlow.box(shMidX - 0.20, 1.345, 0.010, shMidX + 0.20, 1.36, 0.044);
+        nGlow.build();
+      }
+      addPickBox('shower', 'Dusche', 'fixtures', 'sec-shower', [shX0, 0, 0], [shX1 + 0.12, 2.1, shZ1 + 0.04]);
+    }
+
+    // -----------------------------------------------------------------------
+    // E. BATHTUB / SPA BENCH UNDER RIGHT SLOPED ROOF (x = W)
+    // -----------------------------------------------------------------------
+    const tbX0 = W - 0.80, tbZ0 = 0.62, tbZ1 = Math.min(2.38, L - 1.05);
+
+    if (isElementsBath) {
+      // Taupe-Greige tiled half-height partition wall separating shower & perpendicular tub
+      const partWallMB = new MeshBuilder({ tex: isTwoTone ? 'taupe_stone' : cfg.wall, rough: 0.50, pickId: 'bathtub' });
+      const pwX0 = W - 1.72, pwZ0 = 1.05, pwZ1 = 1.24, pwH = Math.min(1.15, kneeH);
+      partWallMB.box(pwX0, 0, pwZ0, W, pwH, pwZ1, 0.72, 0.72, 0.96);
+      partWallMB.build();
+
+      // Sculptural white back-to-wall rounded bathtub perpendicular to knee wall
+      const etX0 = W - 1.65, etZ0 = 1.24, etZ1 = 2.04, etH = 0.58;
+      const etR = (etZ1 - etZ0) * 0.5; // 0.40 m radius rounded left outer end
+      const etCx = etX0 + etR, etCz = (etZ0 + etZ1) * 0.5;
+      // Straight right body from x = etCx..W
+      const tubMB = new MeshBuilder({ color: [0.97, 0.97, 0.95], rough: 0.14, metal: 0.04, pickId: 'bathtub' });
+      // Side walls
+      tubMB.quad([etCx, 0, etZ1], [W, 0, etZ1], [W, etH, etZ1], [etCx, etH, etZ1], 0, 0, 1, 1, [0, 0, 1], [0.76, 0.76, 1, 1]);
+      tubMB.quad([W, 0, etZ0], [etCx, 0, etZ0], [etCx, etH, etZ0], [W, etH, etZ0], 0, 0, 1, 1, [0, 0, -1], [0.76, 0.76, 1, 1]);
+      tubMB.quad([W, 0, etZ1], [W, 0, etZ0], [W, etH, etZ0], [W, etH, etZ1], 0, 0, 1, 1, [1, 0, 0], [0.76, 0.76, 1, 1]);
+      // Top rim deck around straight section (with oval basin cutout simulated by recessed inner bowl)
+      tubMB.quad([etCx, etH, etZ1], [W, etH, etZ1], [W, etH, etZ0], [etCx, etH, etZ0], 0, 0, 1, 1, [0, 1, 0], [1, 1, 1, 1]);
+      // Smoothly rounded outer left semicircular end (a = PI/2 .. 3*PI/2)
+      tubMB.arcWall(etCx, etCz, etR, 0, etH, Math.PI * 0.5, Math.PI * 1.5, 24, 0.76, 0.0);
+      tubMB.arcCap(etCx, etCz, etR, etH, Math.PI * 0.5, Math.PI * 1.5, 24, 1, 1.0);
+      tubMB.build();
+
+      // Recessed dark-shaded inner oval cavity
+      const cavMB = new MeshBuilder({ color: [0.68, 0.72, 0.76], rough: 0.16, pickId: 'bathtub' });
+      const segs = 28;
+      for (let i = 0; i < segs; i++) {
+        const a0 = (i / segs) * Math.PI * 2;
+        const a1 = ((i + 1) / segs) * Math.PI * 2;
+        const cX = (etX0 + W) * 0.5 + 0.04, cZ = etCz;
+        const rX = 0.68, rZ = 0.28;
+        const p1 = [cX + Math.cos(a0) * rX, etH + 0.004, cZ + Math.sin(a0) * rZ];
+        const p2 = [cX + Math.cos(a1) * rX, etH + 0.004, cZ + Math.sin(a1) * rZ];
+        cavMB.tri([cX, etH + 0.004, cZ], p2, p1, [0.5, 0.5], [1, 0], [0, 1], [0, 1, 0], 0.62);
+      }
+      cavMB.build();
+      // White inner rim bevel & drain
+      cerMB.ovalBowl((etX0 + W) * 0.5 + 0.04, etH - 0.015, etCz, 0.71, 0.30, 0.025, 0.032, 28, 0.68);
+      metalMB.cylinder(W - 0.26, etH + 0.012, etCz, 0.028, 0.028, 0.006, 12);
+
+      // Chrome wall-mounted tub mixer & hand shower on taupe partition wall (z = 1.24)
+      const mxX = W - 0.82;
+      metalMB.box(mxX - 0.13, 0.74, pwZ1, mxX + 0.13, 0.80, pwZ1 + 0.065);
+      metalMB.cylAxis([mxX, 0.77, pwZ1 + 0.065], [mxX, 0.74, pwZ1 + 0.19], 0.016, 10);
+      metalMB.cylAxis([mxX + 0.16, 0.74, pwZ1 + 0.03], [mxX + 0.16, 0.86, pwZ1 + 0.09], 0.014, 10);
+
+      // Recessed rectangular wall niche on right knee wall (z = 2.08..2.62, y = 0.66..0.94)
+      const nMB = new MeshBuilder({ tex: 'taupe_stone', rough: 0.55, wallTag: 'right', pickId: 'walls' });
+      nMB.box(W - 0.06, 0.66, 2.08, W - 0.004, 0.94, 2.62, 0.8, 0.72, 0.92);
+      nMB.build();
+      const nFrame = new MeshBuilder({ color: [0.35, 0.33, 0.31], rough: 0.5, wallTag: 'right' });
+      nFrame.quad([W - 0.062, 0.68, 2.10], [W - 0.062, 0.68, 2.60], [W - 0.062, 0.92, 2.60], [W - 0.062, 0.92, 2.10], 0, 0, 1, 1, [-1, 0, 0], [0.55, 0.55, 0.72, 0.72]);
+      nFrame.build();
+
+      addPickBox('bathtub', 'Halbfreistehende Wanne', 'fixtures', 'sec-bathtub', [W - 1.70, 0, 1.20], [W, 0.85, 2.08]);
+    } else {
+      // Corner tiled bulkhead behind head of tub (matches photo 185217 / 185239)
+      const blkMB = new MeshBuilder({ tex: isTwoTone ? 'taupe_stone' : cfg.wall, rough: 0.38, wallTag: 'back' });
+      blkMB.box(partX + 0.12, 0, 0, W, kneeH, tbZ0, wallTileScale, 0.72, 0.94);
+      blkMB.build();
+
+      if (cfg.bathtub === 'classic_dark' || cfg.bathtub === 'modern_led') {
+        const surroundTex = cfg.bathtub === 'classic_dark' ? 'dark_marble' : (isTwoTone ? 'taupe_stone' : cfg.wall);
+        const surMB = new MeshBuilder({ tex: surroundTex, rough: cfg.bathtub === 'classic_dark' ? 0.22 : 0.4, pickId: 'bathtub' });
+        const tbH = 0.56;
+        if (cfg.bathtub === 'modern_led') {
+          surMB.box(tbX0 + 0.06, 0, tbZ0, W, 0.08, tbZ1, 0.9, 0.55, 0.8);
+          surMB.box(tbX0, 0.08, tbZ0, W, tbH, tbZ1, 0.85, 0.82, 0.98);
+          if (ledOn) {
+            const tLed = new MeshBuilder({ color: ledWarm, emissive: V3.mul(ledWarm, ledStr * 1.25), rough: 0.2 });
+            tLed.box(tbX0 + 0.02, 0.065, tbZ0 + 0.03, tbX0 + 0.06, 0.08, tbZ1 - 0.03);
+            tLed.build();
+          }
+        } else {
+          surMB.box(tbX0, 0, tbZ0, W, tbH, tbZ1, 1.0, 0.72, 0.98);
+        }
+        surMB.build();
+
+        const tbMidX = (tbX0 + W) * 0.5, tbMidZ = (tbZ0 + tbZ1) * 0.5;
+        cerMB.box(tbX0 + 0.09, tbH, tbZ0 + 0.12, W - 0.06, tbH + 0.025, tbZ1 - 0.12);
+        const cavMB = new MeshBuilder({ color: [0.82, 0.84, 0.86], rough: 0.18, pickId: 'bathtub' });
+        cavMB.quad([tbX0 + 0.14, tbH + 0.028, tbZ1 - 0.18], [W - 0.11, tbH + 0.028, tbZ1 - 0.18], [W - 0.11, tbH + 0.028, tbZ0 + 0.18], [tbX0 + 0.14, tbH + 0.028, tbZ0 + 0.18], 0, 0, 1, 1, [0, 1, 0], [0.68, 0.68, 0.68, 0.68]);
+        cavMB.build();
+        metalMB.cylinder(tbMidX, tbH + 0.029, tbZ0 + 0.30, 0.03, 0.03, 0.008, 12);
+        metalMB.cylAxis([W, 0.80, tbMidZ], [W - 0.09, 0.80, tbMidZ], 0.035, 14);
+        metalMB.cylAxis([W, 0.80, tbMidZ - 0.22], [W - 0.08, 0.88, tbMidZ - 0.22], 0.015, 10);
+        addPickBox('bathtub', 'Badewanne', 'fixtures', 'sec-bathtub', [tbX0, 0, tbZ0], [W, tbH + 0.35, tbZ1]);
+      } else if (cfg.bathtub === 'freestanding') {
+        const fx = W - 0.44, fz = (tbZ0 + tbZ1) * 0.5;
+        cerMB.ovalBowl(fx, 0.0, fz, 0.36, 0.78, 0.58, 0.045, 32, 0.78);
+        metalMB.cylinder(fx - 0.28, 0, fz - 0.65, 0.026, 0.035, 0.84, 14);
+        metalMB.cylAxis([fx - 0.28, 0.83, fz - 0.65], [fx - 0.14, 0.78, fz - 0.52], 0.016, 10);
+        if (ledOn) {
+          const gLed = new MeshBuilder({ color: ledWarm, emissive: V3.mul(ledWarm, ledStr * 0.85), rough: 0.2 });
+          gLed.cylinder(fx, 0.004, fz, 0.33, 0.33, 0.01, 24);
+          gLed.build();
+        }
+        addPickBox('bathtub', 'Freistehende Oval-Wanne', 'fixtures', 'sec-bathtub', [fx - 0.40, 0, fz - 0.82], [fx + 0.40, 0.68, fz + 0.82]);
+      } else {
+        const benchMB = new MeshBuilder({ tex: 'oak_nat', rough: 0.48, pickId: 'bathtub' });
+        benchMB.box(W - 0.46, 0.40, tbZ0 + 0.06, W, 0.46, tbZ1 - 0.06, 0.9, 0.82, 1);
+        benchMB.build();
+        const legMB = new MeshBuilder({ color: hw.color, metal: hw.metal, rough: hw.rough });
+        legMB.box(W - 0.42, 0, tbZ0 + 0.14, W - 0.38, 0.40, tbZ0 + 0.18);
+        legMB.box(W - 0.42, 0, tbZ1 - 0.18, W - 0.38, 0.40, tbZ1 - 0.14);
+        legMB.build();
+        addPickBox('bathtub', 'Spa-Sitzbank', 'fixtures', 'sec-bathtub', [W - 0.48, 0, tbZ0], [W, 0.55, tbZ1]);
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // F. WC (Right knee wall for Elements, Door wall z = L for Ist-Zustand)
+    // -----------------------------------------------------------------------
+    if (cfg.wc === 'elements_knee_wc') {
+      const wcCenterZ = L - 0.58;
+      // Smooth flush plate directly on right knee wall
+      const flushMB = new MeshBuilder({ color: hw.color, metal: hw.metal, rough: hw.rough, wallTag: 'right', pickId: 'wc' });
+      flushMB.box(W - 0.02, 0.82, wcCenterZ - 0.11, W, 0.96, wcCenterZ + 0.11);
+      flushMB.build();
+      // Wall-hung white rimless WC facing -X
+      cerMB.ovalBowl(W - 0.30, 0.16, wcCenterZ, 0.25, 0.18, 0.26, 0.04, 22, 0.80);
+      cerMB.box(W - 0.20, 0.20, wcCenterZ - 0.15, W, 0.42, wcCenterZ + 0.15);
+      const seatMB = new MeshBuilder({ color: [0.98, 0.98, 0.97], rough: 0.20, pickId: 'wc' });
+      seatMB.cylinder(W - 0.31, 0.42, wcCenterZ, 0.19, 0.19, 0.024, 22);
+      seatMB.build();
+      addPickBox('wc', 'WC (Kniestock)', 'fixtures', 'sec-wc', [W - 0.58, 0.12, wcCenterZ - 0.22], [W, 1.0, wcCenterZ + 0.22]);
+    } else {
+      // Tiled WC Vorwand on front/door wall (z = L - 0.22..L), WC facing -Z toward window/tub
+      const wcVwX0 = W - 1.18, wcVwZ0 = L - 0.22;
+      const wcVwH = Math.min(1.06, kneeH - 0.06);
+      const wcCenterX = W - 0.58;
+
+      const wcVw = new MeshBuilder({ tex: isTwoTone ? 'taupe_stone' : cfg.wall, rough: 0.38, wallTag: 'front', pickId: 'wc' });
+      wcVw.box(wcVwX0, 0, wcVwZ0, W, wcVwH, L, wallTileScale, 0.72, 0.96);
+      wcVw.build();
+
+      if (isClassic) {
+        const wcTop = new MeshBuilder({ tex: 'dark_marble', rough: 0.22, wallTag: 'front' });
+        wcTop.box(wcVwX0 - 0.015, wcVwH, wcVwZ0 - 0.015, W, wcVwH + 0.025, L);
+        wcTop.build();
+      }
+
+      const flushMB = new MeshBuilder({ color: cfg.wc === 'classic_black' ? [0.95, 0.95, 0.94] : hw.color, metal: cfg.wc === 'classic_black' ? 0.05 : hw.metal, rough: cfg.wc === 'classic_black' ? 0.3 : hw.rough, wallTag: 'front', pickId: 'wc' });
+      flushMB.box(wcCenterX - 0.12, 0.78, wcVwZ0 - 0.015, wcCenterX + 0.12, 0.93, wcVwZ0);
+      flushMB.build();
+
+      // Wall-hung toilet bowl protruding in -Z
+      cerMB.ovalBowl(wcCenterX, 0.16, wcVwZ0 - 0.30, 0.18, 0.24, 0.26, 0.04, 20, 0.76);
+      cerMB.box(wcCenterX - 0.15, 0.20, wcVwZ0 - 0.22, wcCenterX + 0.15, 0.42, wcVwZ0);
+      const seatMB = new MeshBuilder({ color: cfg.wc === 'classic_black' ? [0.08, 0.08, 0.09] : [0.98, 0.98, 0.97], rough: 0.24, pickId: 'wc' });
+      seatMB.cylinder(wcCenterX, 0.42, wcVwZ0 - 0.31, 0.19, 0.19, 0.026, 22);
+      seatMB.build();
+
+      // Chrome toilet paper holder on right knee wall near WC
+      const tpZ = wcVwZ0 - 0.38;
+      metalMB.cylAxis([W, 0.68, tpZ - 0.06], [W - 0.08, 0.68, tpZ - 0.06], 0.012, 8);
+      metalMB.cylAxis([W - 0.08, 0.68, tpZ - 0.07], [W - 0.08, 0.68, tpZ + 0.07], 0.010, 8);
+      cerMB.cylinder(W - 0.08, 0.61, tpZ, 0.055, 0.055, 0.10, 14);
+      addPickBox('wc', 'WC', 'fixtures', 'sec-wc', [wcCenterX - 0.22, 0.12, wcVwZ0 - 0.58], [W, wcVwH + 0.05, L]);
+    }
+
+    // -----------------------------------------------------------------------
+    // G. OAK DOOR (z = L), HANDLE & HOOKS
+    // -----------------------------------------------------------------------
+    const doorTex = cfg.door === 'oak' ? 'oak_door' : cfg.door === 'white' ? 'white_matte' : 'anthracite_matte';
+    const dFrame = new MeshBuilder({ tex: doorTex, rough: cfg.door === 'oak' ? 0.45 : 0.35, wallTag: 'front', pickId: 'door' });
+    dFrame.box(doorX0 - 0.07, 0, L - 0.06, doorX0, doorH + 0.07, L + 0.02);
+    dFrame.box(doorX1, 0, L - 0.06, doorX1 + 0.07, doorH + 0.07, L + 0.02);
+    dFrame.box(doorX0 - 0.07, doorH, L - 0.06, doorX1 + 0.07, doorH + 0.07, L + 0.02);
+    dFrame.build();
+
+    // Door leaf pivoted around hinge at (doorX0, 0, L - 0.02)
+    const dLeaf = new MeshBuilder({ tex: doorTex, rough: cfg.door === 'oak' ? 0.48 : 0.38, wallTag: doorOpen ? null : 'front', pickId: 'door' });
+    const dHandle = new MeshBuilder({ color: isClassic ? [0.70, 0.58, 0.42] : hw.color, metal: 0.85, rough: 0.28, wallTag: doorOpen ? null : 'front', pickId: 'door' });
+    const dw = doorX1 - doorX0;
+    const ang = doorOpen ? -Math.PI * 0.42 : 0; // opens inward
+    const cosA = Math.cos(ang), sinA = Math.sin(ang);
+    const rotD = (lx, ly, lz) => [doorX0 + lx * cosA - lz * sinA, ly, (L - 0.02) + lx * sinA + lz * cosA];
+    const p = [
+      rotD(0, 0, 0), rotD(dw, 0, 0), rotD(dw, doorH, 0), rotD(0, doorH, 0),
+      rotD(0, 0, -0.045), rotD(dw, 0, -0.045), rotD(dw, doorH, -0.045), rotD(0, doorH, -0.045)
+    ];
+    dLeaf.quad(p[0], p[1], p[2], p[3], 0, 0, 1, 1);
+    dLeaf.quad(p[5], p[4], p[7], p[6], 0, 0, 1, 1);
+    dLeaf.quad(p[1], p[5], p[6], p[2], 0, 0, 0.08, 1);
+    dLeaf.quad(p[4], p[0], p[3], p[7], 0, 0, 0.08, 1);
+    dLeaf.quad(p[3], p[2], p[6], p[7], 0, 0, 1, 0.08);
+    // Handle & 3 robe hooks
+    dHandle.cylAxis(rotD(dw - 0.09, 1.02, -0.05), rotD(dw - 0.09, 1.02, -0.10), 0.014, 8);
+    dHandle.cylAxis(rotD(dw - 0.09, 1.02, -0.10), rotD(dw - 0.21, 1.02, -0.10), 0.012, 8);
+    if (isClassic) {
+      for (const hx of [0.20, 0.44, 0.68]) {
+        dHandle.cylAxis(rotD(hx, doorH - 0.06, -0.055), rotD(hx, doorH + 0.01, -0.055), 0.011, 8);
+      }
+    }
+    dLeaf.build();
+    dHandle.build();
+    addPickBox('door', 'Badezimmertür', 'fixtures', 'sec-door', [doorX0, 0, L - 0.14], [doorX1, doorH, L]);
+
+    // -----------------------------------------------------------------------
+    // H. CEILING LIGHT FIXTURE
+    // -----------------------------------------------------------------------
+    const ceilLamp = new MeshBuilder({ color: [0.98, 0.94, 0.85], emissive: [1.5, 1.35, 1.1], rough: 0.2, wallTag: 'ceiling' });
+    const lX = sx * 0.56, lZ = L * 0.46;
+    if (isClassic) {
+      // Metallic track light with 3 spots (matches photo 185217 / 185239)
+      metalMB.cylAxis([lX, H - 0.08, lZ - 0.52], [lX, H - 0.08, lZ + 0.52], 0.012, 8);
+      for (const dz of [-0.36, 0, 0.36]) {
+        metalMB.cylAxis([lX, H - 0.08, lZ + dz], [lX + 0.05, H - 0.16, lZ + dz], 0.022, 8);
+        ceilLamp.cylinder(lX + 0.05, H - 0.18, lZ + dz, 0.024, 0.024, 0.02, 10);
+      }
+    } else {
+      // Recessed modern LED downlights
+      for (const [dx, dz] of [[0.72, 1.05], [1.65, 1.05], [0.72, 2.35], [1.65, 2.35]]) {
+        if (dx < sx - 0.08 && dz < L - 0.3) {
+          ceilLamp.cylinder(dx, H - 0.018, dz, 0.055, 0.055, 0.014, 16);
+        }
+      }
+    }
+    ceilLamp.build();
+
+    // -----------------------------------------------------------------------
+    // I. IST-ZUSTAND EXTRAS & MODERN DECOR (Plants, Mats, Laundry, Cart)
+    // -----------------------------------------------------------------------
+    if (isClassic) {
+      // Small white freestanding cabinet by door wall (photo 185214)
+      const scMB = new MeshBuilder({ color: [0.92, 0.91, 0.89], rough: 0.42 });
+      scMB.box(1.90, 0.02, L - 0.38, 2.30, 0.80, L - 0.04);
+      scMB.build();
+      metalMB.box(1.96, 0.72, L - 0.40, 2.24, 0.735, L - 0.38);
+      // Perforated silver laundry basket near window-left corner
+      const lBasket = new MeshBuilder({ tex: 'metal_perf', metal: 0.72, rough: 0.38 });
+      lBasket.cylinder(0.42, 0, 0.38, 0.18, 0.17, 0.56, 20);
+      lBasket.build();
+      // Rolling metal towel cart near washbasin-door corner
+      const cartMB = new MeshBuilder({ color: [0.72, 0.74, 0.77], metal: 0.75, rough: 0.32 });
+      cartMB.box(0.20, 0.06, L - 0.56, 0.56, 0.08, L - 0.22);
+      cartMB.box(0.20, 0.30, L - 0.56, 0.56, 0.32, L - 0.22);
+      cartMB.box(0.20, 0.54, L - 0.56, 0.56, 0.56, L - 0.22);
+      cartMB.box(0.20, 0.76, L - 0.56, 0.56, 0.78, L - 0.22);
+      for (const [cx, cz] of [[0.21, L-0.55],[0.55,L-0.55],[0.21,L-0.23],[0.55,L-0.23]]) {
+        cartMB.cylinder(cx, 0, cz, 0.012, 0.012, 0.82, 8);
+      }
+      cartMB.build();
+      // Wooden bath scale in front of shower
+      const scaleMB = new MeshBuilder({ tex: 'oak_nat', rough: 0.52 });
+      scaleMB.box(1.52, 0.0, 0.78, 1.82, 0.032, 1.08);
+      scaleMB.build();
+    }
+
+    if (cfg.decor) {
+      // Bathmats (dark grey in Ist-Zustand, warm sand/taupe in modern styles)
+      const matCol = isClassic ? [0.42, 0.40, 0.38] : cfg.floor === 'slate_dark' ? [0.36, 0.37, 0.39] : [0.78, 0.74, 0.68];
+      const matMB = new MeshBuilder({ tex: 'bathmat', color: matCol, rough: 0.96 });
+      matMB.box(0.70, 0.002, zMid - 0.76, 1.32, 0.022, zMid + 0.76, 1.5, 0.8, 1);
+      matMB.box(shX0 + 0.05, 0.002, shZ1 + 0.14, shX1 - 0.10, 0.020, shZ1 + 0.60, 1.5, 0.8, 1);
+      if (isClassic && cfg.wc !== 'elements_knee_wc') {
+        matMB.box(W - 0.84, 0.002, L - 0.96, W - 0.32, 0.020, L - 0.50, 1.5, 0.8, 1);
+      }
+      matMB.build();
+
+      // Potted green plant on windowsill
+      const potMB = new MeshBuilder({ color: isClassic ? [0.34, 0.34, 0.36] : [0.85, 0.82, 0.77], rough: 0.72, wallTag: 'back' });
+      const px = (winX0 + winX1) * 0.5 - 0.08, pz = -0.02;
+      potMB.cylinder(px, winY0, pz, 0.075, 0.058, 0.13, 14);
+      potMB.build();
+      const leafMB = new MeshBuilder({ color: [0.24, 0.44, 0.22], rough: 0.65, wallTag: 'back' });
+      const rng = makeRng(42);
+      for (let i = 0; i < 9; i++) {
+        const a = (i / 9) * Math.PI * 2;
+        const r = 0.05 + rng() * 0.06;
+        const h = 0.15 + rng() * 0.18;
+        leafMB.cylinder(px + Math.cos(a) * r, winY0 + h * 0.7, pz + Math.sin(a) * r * 0.6, 0.045, 0.02, 0.09, 7);
+      }
+      leafMB.build();
+
+      // Floor decorative plant in modern styles near door/vanity corner
+      if (!isClassic) {
+        const fpMB = new MeshBuilder({ color: [0.84, 0.80, 0.74], rough: 0.68 });
+        fpMB.cylinder(0.42, 0, 0.38, 0.16, 0.12, 0.32, 16);
+        fpMB.build();
+        const flMB = new MeshBuilder({ color: [0.22, 0.42, 0.22], rough: 0.62 });
+        for (let i = 0; i < 7; i++) {
+          const a = (i / 7) * Math.PI * 2;
+          flMB.cylAxis([0.42, 0.30, 0.38], [0.42 + Math.cos(a) * 0.18, 0.66 + (i % 3) * 0.14, 0.38 + Math.sin(a) * 0.18], 0.032, 6);
+        }
+        flMB.build();
+        // Rolled towels on Vorwand / bench
+        const towMB = new MeshBuilder({ color: [0.92, 0.90, 0.86], rough: 0.9 });
+        towMB.cylAxis([vwDepth - 0.06, vwH + 0.045, 0.56], [vwDepth - 0.06, vwH + 0.045, 0.78], 0.042, 12);
+        towMB.cylAxis([vwDepth - 0.06, vwH + 0.045, 0.67], [vwDepth - 0.06, vwH + 0.045, 0.89], 0.042, 12);
+        towMB.build();
+      }
+    }
+
+    cerMB.build();
+    vanMB.build();
+    metalMB.build();
+
+    updateStatsUI();
+  }
+
+  // =========================================================================
+  // 7. CAMERA, ORBIT / WALKTHROUGH & RAYCAST PICKING
+  // =========================================================================
+  let camPos = [1.05, 1.48, 3.22];
+  let camTarget = [1.85, 1.08, 0.85];
+  let camAnim = null;
+  let yaw = 0, pitch = 0, orbitDist = 3.2;
+
+  function syncAnglesFromCam() {
+    const d = V3.sub(camPos, camTarget);
+    orbitDist = V3.len(d) || 1;
+    yaw = Math.atan2(d[0], d[2]);
+    pitch = Math.asin(Math.max(-0.98, Math.min(0.98, d[1] / orbitDist)));
+  }
+
+  function applyOrbitAngles() {
+    const cp = Math.cos(pitch);
+    camPos = [
+      camTarget[0] + orbitDist * cp * Math.sin(yaw),
+      camTarget[1] + orbitDist * Math.sin(pitch),
+      camTarget[2] + orbitDist * cp * Math.cos(yaw)
+    ];
+  }
+
+  function getCamPresets() {
+    const { W, L, H } = dims;
+    return {
+      entrance:  { pos: [1.02, 1.48, L - 0.30], target: [1.92, 1.02, 0.75] },
+      vanity:    { pos: [2.45, 1.42, 1.75],     target: [0.22, 1.18, 1.56] },
+      shower:    { pos: [0.75, 1.42, 2.38],     target: [2.45, 1.05, 0.65] },
+      wc:        { pos: [1.15, 1.40, 2.25],     target: [W - 0.28, 0.65, L - 0.48] },
+      dollhouse: { pos: [-1.65, 4.15, L + 2.85], target: [W * 0.52, 0.82, L * 0.48] }
+    };
+  }
+
+  let activeCamPreset = 'entrance';
+  function goToPreset(name, instant = false) {
+    const p = getCamPresets()[name];
+    if (!p) return;
+    activeCamPreset = name;
+    document.querySelectorAll('.cam-btn').forEach(btn => {
+      const on = btn.dataset.cam === name;
+      btn.className = `cam-btn px-2.5 py-1 rounded-lg text-xs font-medium whitespace-nowrap transition-colors ${on ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'hover:bg-[var(--secondary)] text-[var(--foreground)]'}`;
+    });
+    if (instant) {
+      camPos = [...p.pos];
+      camTarget = [...p.target];
+      syncAnglesFromCam();
+      camAnim = null;
+    } else {
+      camAnim = { fromPos: [...camPos], fromTarget: [...camTarget], toPos: [...p.pos], toTarget: [...p.target], t: 0 };
+    }
+  }
+
+  syncAnglesFromCam();
+  goToPreset('entrance', true);
+
+  // Pointer Controls
+  let dragging = false, dragBtn = 0, lastX = 0, lastY = 0, moveDist = 0;
+  let lastPinch = 0;
+  const keys = new Set();
+
+  canvas.addEventListener('contextmenu', e => e.preventDefault());
+  canvas.addEventListener('pointerdown', e => {
+    dragging = true; dragBtn = e.button; lastX = e.clientX; lastY = e.clientY; moveDist = 0;
+    camAnim = null;
+    canvas.setPointerCapture(e.pointerId);
+  });
+  canvas.addEventListener('pointermove', e => {
+    if (!dragging) return;
+    const dx = e.clientX - lastX, dy = e.clientY - lastY;
+    lastX = e.clientX; lastY = e.clientY;
+    moveDist += Math.hypot(dx, dy);
+
+    if (navMode === 'walk') {
+      // Turn camera in place
+      const f = V3.norm(V3.sub(camTarget, camPos));
+      let fy = Math.atan2(f[0], f[2]) - dx * 0.0045;
+      let fp = Math.asin(Math.max(-0.95, Math.min(0.95, f[1]))) - dy * 0.004;
+      fp = Math.max(-1.05, Math.min(1.05, fp));
+      const cp = Math.cos(fp);
+      camTarget = [camPos[0] + cp * Math.sin(fy) * 2, camPos[1] + Math.sin(fp) * 2, camPos[2] + cp * Math.cos(fy) * 2];
+      return;
+    }
+
+    if (dragBtn === 2 || e.shiftKey) {
+      // Pan
+      const fwd = V3.norm(V3.sub(camTarget, camPos));
+      const right = V3.norm(V3.cross(fwd, [0, 1, 0]));
+      const up = V3.cross(right, fwd);
+      const scale = orbitDist * 0.0014;
+      const delta = V3.add(V3.mul(right, -dx * scale), V3.mul(up, dy * scale));
+      camPos = V3.add(camPos, delta);
+      camTarget = V3.add(camTarget, delta);
+    } else {
+      yaw -= dx * 0.0065;
+      pitch = Math.max(-0.25, Math.min(1.38, pitch + dy * 0.0055));
+      applyOrbitAngles();
+    }
+  });
+  canvas.addEventListener('pointerup', e => {
+    if (dragging && moveDist < 5 && dragBtn === 0) {
+      pickAt(e.clientX, e.clientY);
+    }
+    dragging = false;
+  });
+  canvas.addEventListener('wheel', e => {
+    e.preventDefault();
+    camAnim = null;
+    if (navMode === 'walk') {
+      const fwd = V3.norm(V3.sub(camTarget, camPos));
+      const step = -e.deltaY * 0.002;
+      camPos[0] = Math.max(0.35, Math.min(dims.W - 0.35, camPos[0] + fwd[0] * step));
+      camPos[2] = Math.max(0.35, Math.min(dims.L - 0.35, camPos[2] + fwd[2] * step));
+      camTarget[0] += fwd[0] * step;
+      camTarget[2] += fwd[2] * step;
+      return;
+    }
+    orbitDist = Math.max(0.9, Math.min(9.5, orbitDist * (1 + e.deltaY * 0.001)));
+    applyOrbitAngles();
+  }, { passive: false });
+
+  canvas.addEventListener('touchmove', e => {
+    if (e.touches.length === 2) {
+      e.preventDefault();
+      const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+      if (lastPinch > 0) {
+        orbitDist = Math.max(0.9, Math.min(9.5, orbitDist * (lastPinch / d)));
+        applyOrbitAngles();
+      }
+      lastPinch = d;
+    }
+  }, { passive: false });
+  canvas.addEventListener('touchend', () => { lastPinch = 0; });
+
+  window.addEventListener('keydown', e => {
+    if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
+    keys.add(e.key.toLowerCase());
+  });
+  window.addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
+
+  function rayAABB(ro, rd, bmin, bmax) {
+    let tmin = -Infinity, tmax = Infinity;
+    for (let i = 0; i < 3; i++) {
+      if (Math.abs(rd[i]) < 1e-6) {
+        if (ro[i] < bmin[i] || ro[i] > bmax[i]) return null;
+      } else {
+        let t1 = (bmin[i] - ro[i]) / rd[i];
+        let t2 = (bmax[i] - ro[i]) / rd[i];
+        if (t1 > t2) [t1, t2] = [t2, t1];
+        tmin = Math.max(tmin, t1);
+        tmax = Math.min(tmax, t2);
+        if (tmin > tmax) return null;
+      }
+    }
+    return tmin > 0 ? tmin : tmax > 0 ? tmax : null;
+  }
+
+  let lastVP = null;
+  function pickAt(clientX, clientY) {
+    if (!lastVP) return;
+    const inv = mat4Invert(lastVP);
+    if (!inv) return;
+    const rect = canvas.getBoundingClientRect();
+    const nx = ((clientX - rect.left) / rect.width) * 2 - 1;
+    const ny = 1 - ((clientY - rect.top) / rect.height) * 2;
+    const unproj = (x, y, z) => {
+      const v = [
+        inv[0]*x + inv[4]*y + inv[8]*z + inv[12],
+        inv[1]*x + inv[5]*y + inv[9]*z + inv[13],
+        inv[2]*x + inv[6]*y + inv[10]*z + inv[14],
+        inv[3]*x + inv[7]*y + inv[11]*z + inv[15]
+      ];
+      return [v[0]/v[3], v[1]/v[3], v[2]/v[3]];
+    };
+    const pNear = unproj(nx, ny, -1);
+    const pFar = unproj(nx, ny, 1);
+    const rd = V3.norm(V3.sub(pFar, pNear));
+
+    let best = null, bestT = Infinity;
+    for (const box of pickBoxes) {
+      const t = rayAABB(pNear, rd, box.min, box.max);
+      if (t !== null && t < bestT) {
+        bestT = t; best = box;
+      }
+    }
+    if (best) {
+      selectedObject = best.id;
+      document.getElementById('selection-label').textContent = best.label;
+      document.getElementById('selection-badge').classList.remove('hidden');
+      switchTab(best.tab);
+      const sec = document.getElementById(best.secId);
+      if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    } else {
+      selectedObject = null;
+      document.getElementById('selection-badge').classList.add('hidden');
+    }
+  }
+
+  // =========================================================================
+  // 8. LIGHTING & RENDER LOOP
+  // =========================================================================
+  function getBgColor() {
+    const isLight = !document.documentElement.classList.contains('dark');
+    return isLight ? [0.92, 0.92, 0.90] : [0.09, 0.10, 0.12];
+  }
+  window.addEventListener('themechange', () => { /* picked up every frame */ });
+
+  function getLighting() {
+    const cfg = getConfig();
+    const b = brightness;
+    const { W, L, H } = dims;
+    const sx = slopeStartX(dims);
+    const winPos = [0.98, 1.45, 0.35];
+    const ceilPos = [sx * 0.56, H - 0.18, L * 0.45];
+    const vanPos = [0.58, 1.62, Math.min(L * 0.44, 1.62)];
+    const shPos = [2.15, 1.45, 0.42];
+    const bathPos = [W - 0.55, 0.72, 1.55];
+
+    let hemiSky, hemiGround, cols, rads;
+    if (cfg.mood === 'day') {
+      hemiSky = [0.46 * b, 0.48 * b, 0.52 * b];
+      hemiGround = [0.24 * b, 0.23 * b, 0.21 * b];
+      cols = [
+        [0.85 * b, 0.84 * b, 0.80 * b],
+        [1.15 * b, 1.22 * b, 1.32 * b],
+        [0.62 * b, 0.60 * b, 0.56 * b],
+        [cfg.showerNiche ? 0.55 * b : 0.22 * b, cfg.showerNiche ? 0.48 * b : 0.22 * b, cfg.showerNiche ? 0.36 * b : 0.22 * b],
+        [cfg.ledAccents ? 0.45 * b : 0.10 * b, cfg.ledAccents ? 0.36 * b : 0.10 * b, cfg.ledAccents ? 0.24 * b : 0.10 * b]
+      ];
+      rads = [3.6, 4.2, 2.2, 1.6, 1.8];
+    } else if (cfg.mood === 'evening') {
+      hemiSky = [0.28 * b, 0.26 * b, 0.24 * b];
+      hemiGround = [0.16 * b, 0.14 * b, 0.13 * b];
+      cols = [
+        [1.05 * b, 0.86 * b, 0.64 * b],
+        [0.18 * b, 0.24 * b, 0.38 * b],
+        [1.05 * b, 0.88 * b, 0.68 * b],
+        [cfg.showerNiche ? 0.85 * b : 0.18 * b, cfg.showerNiche ? 0.66 * b : 0.16 * b, cfg.showerNiche ? 0.40 * b : 0.14 * b],
+        [cfg.ledAccents ? 0.72 * b : 0.14 * b, cfg.ledAccents ? 0.52 * b : 0.12 * b, cfg.ledAccents ? 0.30 * b : 0.10 * b]
+      ];
+      rads = [3.4, 2.8, 2.3, 1.7, 1.9];
+    } else {
+      // Spa dim warm
+      hemiSky = [0.20 * b, 0.18 * b, 0.18 * b];
+      hemiGround = [0.12 * b, 0.10 * b, 0.09 * b];
+      cols = [
+        [0.52 * b, 0.40 * b, 0.28 * b],
+        [0.16 * b, 0.22 * b, 0.35 * b],
+        [1.08 * b, 0.78 * b, 0.48 * b],
+        [cfg.showerNiche ? 1.05 * b : 0.22 * b, cfg.showerNiche ? 0.74 * b : 0.18 * b, cfg.showerNiche ? 0.42 * b : 0.12 * b],
+        [cfg.ledAccents ? 0.96 * b : 0.25 * b, cfg.ledAccents ? 0.66 * b : 0.20 * b, cfg.ledAccents ? 0.36 * b : 0.15 * b]
+      ];
+      rads = [2.8, 2.4, 2.4, 1.9, 2.2];
+    }
+    return {
+      hemiSky, hemiGround,
+      pos: new Float32Array([...ceilPos, ...winPos, ...vanPos, ...shPos, ...bathPos]),
+      col: new Float32Array(cols.flat()),
+      rad: new Float32Array(rads)
+    };
+  }
+
+  function resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.max(1, Math.floor(canvas.clientWidth * dpr));
+    const h = Math.max(1, Math.floor(canvas.clientHeight * dpr));
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w; canvas.height = h;
+    }
+  }
+
+  let lastTime = performance.now();
+  function render(now) {
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+
+    // Smooth camera preset animation
+    if (camAnim) {
+      camAnim.t = Math.min(1, camAnim.t + dt * 2.4);
+      const e = 1 - Math.pow(1 - camAnim.t, 3);
+      camPos = V3.lerp(camAnim.fromPos, camAnim.toPos, e);
+      camTarget = V3.lerp(camAnim.fromTarget, camAnim.toTarget, e);
+      if (camAnim.t >= 1) {
+        syncAnglesFromCam();
+        camAnim = null;
+      }
+    }
+
+    // Walkthrough keyboard movement
+    if (navMode === 'walk' && keys.size > 0) {
+      const fwd = V3.norm([camTarget[0] - camPos[0], 0, camTarget[2] - camPos[2]]);
+      const right = V3.norm(V3.cross(fwd, [0, 1, 0]));
+      const speed = 1.9 * dt;
+      let move = [0, 0, 0];
+      if (keys.has('w') || keys.has('arrowup')) move = V3.add(move, fwd);
+      if (keys.has('s') || keys.has('arrowdown')) move = V3.sub(move, fwd);
+      if (keys.has('d') || keys.has('arrowright')) move = V3.add(move, right);
+      if (keys.has('a') || keys.has('arrowleft')) move = V3.sub(move, right);
+      if (V3.len(move) > 0.01) {
+        move = V3.mul(V3.norm(move), speed);
+        const nx = Math.max(0.32, Math.min(dims.W - 0.32, camPos[0] + move[0]));
+        const nz = Math.max(0.32, Math.min(dims.L - 0.32, camPos[2] + move[2]));
+        camTarget[0] += nx - camPos[0]; camTarget[2] += nz - camPos[2];
+        camPos[0] = nx; camPos[2] = nz;
+      }
+    }
+
+    resize();
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    const bg = getBgColor();
+    gl.clearColor(bg[0], bg[1], bg[2], 1);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.DEPTH_TEST);
+    gl.enable(gl.CULL_FACE);
+    gl.cullFace(gl.BACK);
+
+    const aspect = canvas.width / Math.max(1, canvas.height);
+    const proj = mat4Perspective((56 * Math.PI) / 180, aspect, 0.06, 30);
+    const view = mat4LookAt(camPos, camTarget, [0, 1, 0]);
+    const vp = mat4Mul(proj, view);
+    lastVP = vp;
+
+    const Lgt = getLighting();
+    gl.useProgram(prog);
+    gl.uniformMatrix4fv(locs.uVP, false, vp);
+    gl.uniform3fv(locs.uCamPos, camPos);
+    gl.uniform3fv(locs.uHemiSky, Lgt.hemiSky);
+    gl.uniform3fv(locs.uHemiGround, Lgt.hemiGround);
+    gl.uniform3fv(locs.uLightPos, Lgt.pos);
+    gl.uniform3fv(locs.uLightCol, Lgt.col);
+    gl.uniform1fv(locs.uLightRad, Lgt.rad);
+
+    // Wall cutaway when camera orbits outside the room (Dollhouse mode)
+    const { W, L, H } = dims;
+    const hideWall = {
+      left: camPos[0] < -0.05,
+      right: camPos[0] > W + 0.05,
+      back: camPos[2] < -0.05,
+      front: camPos[2] > L + 0.05,
+      ceiling: camPos[1] > H + 0.15 || (camPos[0] < -0.05 || camPos[2] > L + 0.05 || camPos[0] > W + 0.05 || camPos[2] < -0.05) && camPos[1] > H - 0.15
+    };
+
+    const drawMesh = m => {
+      if (m.wallTag && hideWall[m.wallTag]) return;
+      gl.bindBuffer(gl.ARRAY_BUFFER, m.vboPos);
+      gl.enableVertexAttribArray(locs.aPos);
+      gl.vertexAttribPointer(locs.aPos, 3, gl.FLOAT, false, 0, 0);
+
+      gl.bindBuffer(gl.ARRAY_BUFFER, m.vboNorm);
+      gl.enableVertexAttribArray(locs.aNorm);
+      gl.vertexAttribPointer(locs.aNorm, 3, gl.FLOAT, false, 0, 0);
+
+      gl.bindBuffer(gl.ARRAY_BUFFER, m.vboUV);
+      gl.enableVertexAttribArray(locs.aUV);
+      gl.vertexAttribPointer(locs.aUV, 2, gl.FLOAT, false, 0, 0);
+
+      gl.bindBuffer(gl.ARRAY_BUFFER, m.vboAO);
+      gl.enableVertexAttribArray(locs.aAO);
+      gl.vertexAttribPointer(locs.aAO, 1, gl.FLOAT, false, 0, 0);
+
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.ibo);
+
+      gl.uniform3fv(locs.uColor, m.color);
+      gl.uniform1f(locs.uAlpha, m.alpha);
+      gl.uniform1f(locs.uRough, m.rough);
+      gl.uniform1f(locs.uMetal, m.metal);
+      gl.uniform3fv(locs.uEmissive, m.emissive);
+      gl.uniform1f(locs.uSelected, selectedObject && m.pickId === selectedObject ? 1.0 : 0.0);
+      gl.uniform1f(locs.uIsGlass, m.isGlass ? 1.0 : 0.0);
+      gl.uniform1f(locs.uIsMirror, m.isMirror ? 1.0 : 0.0);
+
+      if (m.tex) {
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, m.tex);
+        gl.uniform1i(locs.uTex, 0);
+        gl.uniform1f(locs.uUseTex, 1.0);
+      } else {
+        gl.uniform1f(locs.uUseTex, 0.0);
+      }
+
+      gl.drawElements(gl.TRIANGLES, m.count, gl.UNSIGNED_SHORT, 0);
+    };
+
+    // Pass 1: Opaque
+    gl.depthMask(true);
+    gl.disable(gl.BLEND);
+    for (const m of sceneMeshes) {
+      if (!m.isGlass && m.alpha >= 0.99) drawMesh(m);
+    }
+
+    // Pass 2: Transparent (sorted back-to-front)
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.depthMask(false);
+    gl.disable(gl.CULL_FACE);
+    const trans = sceneMeshes.filter(m => m.isGlass || m.alpha < 0.99);
+    trans.sort((a, b) => V3.len(V3.sub(b.center, camPos)) - V3.len(V3.sub(a.center, camPos)));
+    for (const m of trans) drawMesh(m);
+    gl.depthMask(true);
+    gl.enable(gl.CULL_FACE);
+
+    requestAnimationFrame(render);
+  }
+
+  // =========================================================================
+  // 9. UI BINDINGS, ESTIMATES & CONTROLS
+  // =========================================================================
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.remove('hidden');
+    clearTimeout(showToast._timer);
+    showToast._timer = setTimeout(() => t.classList.add('hidden'), 2200);
+  }
+
+  function ensureAfterMode() {
+    if (viewMode === 'before') {
+      viewMode = 'after';
+      updateModeButtons();
+    }
+  }
+
+  function updateConfig(patch) {
+    ensureAfterMode();
+    Object.assign(afterConfig, patch);
+    activePreset = 'custom';
+    rebuildScene();
+    syncUI();
+  }
+
+  function applyPreset(key) {
+    if (key === 'current') {
+      viewMode = 'before';
+      activePreset = 'current';
+    } else {
+      viewMode = 'after';
+      afterConfig = { ...STYLE_PRESETS[key].cfg };
+      activePreset = key;
+    }
+    rebuildScene();
+    syncUI();
+  }
+
+  function switchTab(tab) {
+    activeTab = tab;
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      const on = btn.dataset.tab === tab;
+      btn.className = `tab-btn pb-2 text-xs font-medium border-b-2 transition-colors ${on ? 'border-[var(--primary)] text-[var(--foreground)]' : 'border-transparent text-[var(--muted-foreground)] hover:text-[var(--foreground)]'}`;
+    });
+    document.querySelectorAll('[data-panel]').forEach(p => {
+      p.classList.toggle('hidden', p.dataset.panel !== tab);
+    });
+  }
+
+  function updateModeButtons() {
+    const b = document.getElementById('btn-mode-before');
+    const a = document.getElementById('btn-mode-after');
+    if (viewMode === 'before') {
+      b.className = 'px-2.5 py-1 rounded-md text-xs font-medium bg-[var(--primary)] text-[var(--primary-foreground)] whitespace-nowrap';
+      a.className = 'px-2.5 py-1 rounded-md text-xs font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)] whitespace-nowrap';
+    } else {
+      a.className = 'px-2.5 py-1 rounded-md text-xs font-medium bg-[var(--primary)] text-[var(--primary-foreground)] whitespace-nowrap';
+      b.className = 'px-2.5 py-1 rounded-md text-xs font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)] whitespace-nowrap';
+    }
+  }
+
+  function updateStatsUI() {
+    const { W, L, H, kneeH } = dims;
+    const sx = slopeStartX(dims);
+    const floorArea = W * L;
+    const slopeLen = Math.hypot(W - sx, H - kneeH);
+    const ceilArea = (sx + slopeLen) * L;
+    const gableArea = sx * H + 0.5 * (W - sx) * (H + kneeH);
+    const wallArea = Math.max(0, L * H + L * kneeH + gableArea * 2 - 0.98 - 1.74);
+
+    const fmt = n => n.toFixed(1).replace('.', ',');
+    document.getElementById('header-area').textContent = `${fmt(floorArea)} m²`;
+    document.getElementById('calc-floor').textContent = `${fmt(floorArea)} m²`;
+    document.getElementById('calc-wall').textContent = `${fmt(wallArea)} m²`;
+    document.getElementById('calc-ceil').textContent = `${fmt(ceilArea)} m²`;
+
+    // Rough German renovation range estimator comparing current view to Ist-Zustand
+    const cfg = getConfig();
+    const ist = STYLE_PRESETS.current.cfg;
+    let lo = 0, hi = 0;
+    if (cfg.floor !== ist.floor) { lo += floorArea * 110; hi += floorArea * 190; }
+    if (cfg.wall !== ist.wall) { lo += wallArea * 95; hi += wallArea * 175; }
+    if (cfg.ceiling !== ist.ceiling) { lo += ceilArea * 65; hi += ceilArea * 145; }
+    if (cfg.shower !== ist.shower) { lo += 2200; hi += cfg.shower === 'walkin_loft' ? 4600 : 3800; }
+    if (cfg.showerNiche) { lo += 550; hi += 950; }
+    if (cfg.bathtub !== ist.bathtub) {
+      if (cfg.bathtub === 'freestanding') { lo += 2600; hi += 4800; }
+      else if (cfg.bathtub === 'elements_peninsula') { lo += 2400; hi += 4200; }
+      else if (cfg.bathtub === 'bench') { lo += 600; hi += 1200; }
+      else { lo += 1500; hi += 2900; }
+    }
+    if (cfg.vanity !== ist.vanity) { lo += 1400; hi += 3200; }
+    if (cfg.mirror !== ist.mirror) { lo += 450; hi += 1250; }
+    if (cfg.wc !== ist.wc) { lo += 650; hi += 1350; }
+    if (cfg.radiator !== ist.radiator) {
+      if (cfg.radiator === 'none') { lo += floorArea * 110; hi += floorArea * 180; }
+      else if (cfg.radiator === 'towel_left_wall') { lo += 650; hi += 1250; }
+      else { lo += 550; hi += 1100; }
+    }
+    if (cfg.door !== ist.door) { lo += 550; hi += 1050; }
+    if (cfg.ledAccents) { lo += 450; hi += 950; }
+    if (cfg.hardware !== ist.hardware) { lo += 400; hi += 900; }
+
+    const costEl = document.getElementById('calc-cost');
+    if (lo === 0) {
+      costEl.textContent = '0 € (Ist-Zustand)';
+    } else {
+      const k = v => `${Math.round(v / 100) * 100}`.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+      costEl.textContent = `ca. ${k(lo)} – ${k(hi)} €`;
+    }
+  }
+
+  function renderControlsOnce() {
+    // Presets
+    const plist = document.getElementById('preset-list');
+    plist.innerHTML = Object.entries(STYLE_PRESETS).map(([key, p]) => `
+      <button type="button" data-preset="${key}" class="preset-card w-full text-left p-3 rounded-xl border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] transition-colors space-y-1.5">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-semibold text-[var(--foreground)]">${p.name}</span>
+          <div class="flex -space-x-1 shrink-0">
+            ${p.swatches.map(c => `<span class="w-4 h-4 rounded-full border border-[var(--card)]" style="background:${c}"></span>`).join('')}
+          </div>
+        </div>
+        <p class="text-xs text-[var(--muted-foreground)] leading-snug">${p.desc}</p>
+      </button>
+    `).join('');
+    plist.querySelectorAll('[data-preset]').forEach(btn => {
+      btn.addEventListener('click', () => applyPreset(btn.dataset.preset));
+    });
+
+    // Swatch builders
+    function makeSwatches(containerId, list, key) {
+      const el = document.getElementById(containerId);
+      el.innerHTML = list.map(item => `
+        <button type="button" data-k="${key}" data-v="${item.id}" class="swatch-btn flex items-center gap-2 p-2 rounded-lg border border-[var(--border)] bg-[var(--background)] text-left">
+          <span class="w-6 h-6 rounded-md border border-[var(--border)] shrink-0" style="background:${item.swatch}"></span>
+          <div class="min-w-0">
+            <div class="text-xs font-medium truncate">${item.name}</div>
+            <div class="text-xs text-[var(--muted-foreground)] truncate">${item.sub}</div>
+          </div>
+        </button>
+      `).join('');
+      el.querySelectorAll('button').forEach(btn => {
+        btn.addEventListener('click', () => updateConfig({ [key]: btn.dataset.v }));
+      });
+    }
+    makeSwatches('swatches-floor', FLOOR_OPTIONS, 'floor');
+    makeSwatches('swatches-wall', WALL_OPTIONS, 'wall');
+    makeSwatches('swatches-ceiling', CEILING_OPTIONS, 'ceiling');
+    makeSwatches('swatches-hardware', HARDWARE_OPTIONS, 'hardware');
+
+    // Vanity finish swatches
+    const sv = document.getElementById('swatches-vanity');
+    sv.innerHTML = VANITY_FINISHES.map(item => `
+      <button type="button" data-k="vanityFinish" data-v="${item.id}" title="${item.name}"
+        class="swatch-btn flex flex-col items-center gap-1 p-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)]">
+        <span class="w-full h-5 rounded border border-[var(--border)]" style="background:${item.swatch}"></span>
+        <span class="text-xs truncate w-full text-center">${item.name.split(' ')[0]}</span>
+      </button>
+    `).join('');
+    sv.querySelectorAll('button').forEach(btn => {
+      btn.addEventListener('click', () => updateConfig({ vanityFinish: btn.dataset.v }));
+    });
+
+    // Option pill groups
+    function makeOptGroup(containerId, list, key) {
+      const el = document.getElementById(containerId);
+      el.innerHTML = list.map(item => `
+        <button type="button" data-k="${key}" data-v="${item.id}"
+          class="opt-btn px-2.5 py-2 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs font-medium text-center transition-colors">
+          ${item.name}
+        </button>
+      `).join('');
+      el.querySelectorAll('button').forEach(btn => {
+        btn.addEventListener('click', () => updateConfig({ [key]: btn.dataset.v }));
+      });
+    }
+    makeOptGroup('opts-shower', SHOWER_OPTIONS, 'shower');
+    makeOptGroup('opts-bathtub', BATHTUB_OPTIONS, 'bathtub');
+    makeOptGroup('opts-vanity', VANITY_OPTIONS, 'vanity');
+    makeOptGroup('opts-mirror', MIRROR_OPTIONS, 'mirror');
+    makeOptGroup('opts-wc', WC_OPTIONS, 'wc');
+    makeOptGroup('opts-radiator', RADIATOR_OPTIONS, 'radiator');
+    makeOptGroup('opts-door', DOOR_OPTIONS, 'door');
+    makeOptGroup('opts-mood', MOOD_OPTIONS, 'mood');
+  }
+
+  function syncUI() {
+    updateModeButtons();
+    const cfg = getConfig();
+    const pName = viewMode === 'before' ? 'Ist-Zustand' : (STYLE_PRESETS[activePreset]?.name || 'Individuell');
+    document.getElementById('header-preset-name').textContent = pName;
+
+    document.getElementById('lbl-floor').textContent = FLOOR_OPTIONS.find(x => x.id === cfg.floor)?.name || '';
+    document.getElementById('lbl-wall').textContent = WALL_OPTIONS.find(x => x.id === cfg.wall)?.name || '';
+    document.getElementById('lbl-ceiling').textContent = CEILING_OPTIONS.find(x => x.id === cfg.ceiling)?.name || '';
+    document.getElementById('lbl-hardware').textContent = HARDWARE_OPTIONS.find(x => x.id === cfg.hardware)?.name || '';
+
+    document.querySelectorAll('.preset-card').forEach(c => {
+      const on = (viewMode === 'before' && c.dataset.preset === 'current') || (viewMode === 'after' && c.dataset.preset === activePreset);
+      c.classList.toggle('swatch-active', on);
+    });
+
+    document.querySelectorAll('[data-k]').forEach(btn => {
+      const k = btn.dataset.k, v = btn.dataset.v;
+      const on = cfg[k] === v;
+      if (btn.classList.contains('opt-btn')) {
+        btn.className = `opt-btn px-2.5 py-2 rounded-lg border text-xs font-medium text-center transition-colors ${on ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]' : 'border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[var(--foreground)]'}`;
+      } else {
+        btn.classList.toggle('swatch-active', on);
+      }
+    });
+
+    document.querySelectorAll('.quick-mood-btn').forEach(btn => {
+      const on = cfg.mood === btn.dataset.mood;
+      btn.className = `quick-mood-btn px-2 py-1 rounded-lg text-xs font-medium transition-colors ${on ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'hover:bg-[var(--secondary)] text-[var(--foreground)]'}`;
+    });
+
+    document.getElementById('chk-niche').checked = !!cfg.showerNiche;
+    document.getElementById('chk-door-open').checked = doorOpen;
+    document.getElementById('chk-decor').checked = !!cfg.decor;
+    document.getElementById('chk-led').checked = !!cfg.ledAccents;
+    document.getElementById('rng-brightness').value = brightness;
+    document.getElementById('lbl-brightness').textContent = `${Math.round(brightness * 100)} %`;
+
+    document.getElementById('rng-w').value = dims.W;
+    document.getElementById('rng-l').value = dims.L;
+    document.getElementById('rng-k').value = dims.kneeH;
+    document.getElementById('rng-h').value = dims.H;
+    const f = v => `${v.toFixed(2).replace('.', ',')} m`;
+    document.getElementById('lbl-dim-w').textContent = f(dims.W);
+    document.getElementById('lbl-dim-l').textContent = f(dims.L);
+    document.getElementById('lbl-dim-k').textContent = f(dims.kneeH);
+    document.getElementById('lbl-dim-h').textContent = f(dims.H);
+
+    // Nav buttons
+    const nbO = document.getElementById('btn-nav-orbit');
+    const nbW = document.getElementById('btn-nav-walk');
+    nbO.className = `px-2 py-1 rounded-lg text-xs font-medium transition-colors ${navMode === 'orbit' ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'hover:bg-[var(--secondary)]'}`;
+    nbW.className = `px-2 py-1 rounded-lg text-xs font-medium transition-colors ${navMode === 'walk' ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'hover:bg-[var(--secondary)]'}`;
+    document.getElementById('nav-hint').textContent = navMode === 'walk'
+      ? 'Rundgang: Ziehen zum Umschauen · WASD / Pfeiltasten zum Gehen · Mausrad vor/zurück'
+      : 'Ziehen: Drehen · Mausrad: Zoom · Rechtsklick: Verschieben · Klick auf Objekt: Bearbeiten';
+  }
+
+  // Event listeners
+  document.getElementById('btn-mode-before').addEventListener('click', () => {
+    viewMode = 'before'; rebuildScene(); syncUI();
+  });
+  document.getElementById('btn-mode-after').addEventListener('click', () => {
+    viewMode = 'after'; rebuildScene(); syncUI();
+  });
+  document.getElementById('btn-snapshot').addEventListener('click', () => {
+    try {
+      const a = document.createElement('a');
+      a.download = `bad-3d-${viewMode === 'before' ? 'ist' : activePreset}.png`;
+      a.href = canvas.toDataURL('image/png');
+      a.click();
+      showToast('Ansicht als PNG gespeichert');
+    } catch { showToast('Export fehlgeschlagen'); }
+  });
+  document.getElementById('btn-reset').addEventListener('click', () => {
+    dims = { ...DEFAULT_DIMS };
+    brightness = 1.0;
+    doorOpen = false;
+    applyPreset('elements_plan');
+    goToPreset('entrance');
+    showToast('Auf Standard zurückgesetzt');
+  });
+  document.getElementById('btn-toggle-sidebar').addEventListener('click', () => {
+    document.getElementById('sidebar').classList.toggle('hidden');
+    setTimeout(resize, 50);
+  });
+  document.getElementById('btn-clear-sel').addEventListener('click', () => {
+    selectedObject = null;
+    document.getElementById('selection-badge').classList.add('hidden');
+  });
+
+  document.querySelectorAll('.cam-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      navMode = 'orbit';
+      goToPreset(btn.dataset.cam);
+      syncUI();
+    });
+  });
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+  });
+  document.querySelectorAll('.quick-mood-btn').forEach(btn => {
+    btn.addEventListener('click', () => updateConfig({ mood: btn.dataset.mood }));
+  });
+  document.getElementById('btn-nav-orbit').addEventListener('click', () => { navMode = 'orbit'; syncAnglesFromCam(); syncUI(); });
+  document.getElementById('btn-nav-walk').addEventListener('click', () => {
+    navMode = 'walk';
+    goToPreset('entrance');
+    syncUI();
+  });
+
+  document.getElementById('chk-niche').addEventListener('change', e => updateConfig({ showerNiche: e.target.checked }));
+  document.getElementById('chk-led').addEventListener('change', e => updateConfig({ ledAccents: e.target.checked }));
+  document.getElementById('chk-decor').addEventListener('change', e => updateConfig({ decor: e.target.checked }));
+  document.getElementById('chk-door-open').addEventListener('change', e => { doorOpen = e.target.checked; rebuildScene(); syncUI(); });
+  document.getElementById('rng-brightness').addEventListener('input', e => {
+    brightness = parseFloat(e.target.value);
+    document.getElementById('lbl-brightness').textContent = `${Math.round(brightness * 100)} %`;
+  });
+
+  ['w', 'l', 'k', 'h'].forEach(axis => {
+    const keyMap = { w: 'W', l: 'L', k: 'kneeH', h: 'H' };
+    document.getElementById(`rng-${axis}`).addEventListener('input', e => {
+      dims[keyMap[axis]] = parseFloat(e.target.value);
+      if (dims.kneeH > dims.H - 0.5) dims.kneeH = dims.H - 0.5;
+      rebuildScene();
+      syncUI();
+    });
+  });
+  document.getElementById('btn-reset-dims').addEventListener('click', () => {
+    dims = { ...DEFAULT_DIMS };
+    rebuildScene();
+    syncUI();
+  });
+
+  document.getElementById('btn-copy-json').addEventListener('click', async () => {
+    const payload = JSON.stringify({ mode: viewMode, preset: activePreset, dims, config: getConfig() }, null, 2);
+    try {
+      await navigator.clipboard.writeText(payload);
+      showToast('Konfiguration in Zwischenablage kopiert');
+    } catch {
+      showToast('Kopieren blockiert – Konsole prüfen');
+      console.log(payload);
+    }
+  });
+
+  const btnTheme = document.getElementById('btn-theme');
+  const lblTheme = document.getElementById('lbl-theme');
+  btnTheme.addEventListener('click', () => {
+    const dark = document.documentElement.classList.toggle('dark');
+    lblTheme.textContent = dark ? 'Hell' : 'Dunkel';
+    window.dispatchEvent(new Event('themechange'));
+  });
+
+  // Boot
+  renderControlsOnce();
+  switchTab('styles');
+  rebuildScene();
+  syncUI();
+  window.addEventListener('resize', resize);
+  requestAnimationFrame(render);
+})();
+</script>
+</body>
+</html>
